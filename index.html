@@ -1,0 +1,2592 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PETUALANGAN NGGAREMBU: MENJELAJAHI JEJAK SUKU-SUKU DI MERAUKE (3D)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Nunito', sans-serif;
+      background: #0f172a;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', sans-serif;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+    .glass-panel {
+      background: rgba(255, 251, 235, 0.95);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 3px solid #f59e0b;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28), inset 0 2px 0 rgba(255,255,255,0.8);
+    }
+    .btn-3d {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.25);
+    }
+    .btn-3d:hover {
+      filter: brightness(1.05);
+      transform: translateY(-1px);
+    }
+    .btn-3d:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+    }
+    .pulse-ring {
+      animation: pulseRing 1.8s infinite ease-in-out;
+    }
+    @keyframes pulseRing {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    .float-slow {
+      animation: floatSlow 3.2s ease-in-out infinite;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .rec-pulse {
+      animation: recPulse 1s infinite ease-in-out;
+    }
+    @keyframes recPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.65; transform: scale(1.04); }
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #fef3c7;
+      border-radius: 10px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #f59e0b;
+      border-radius: 10px;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D CANVAS CONTAINER -->
+  <div id="canvas-container"></div>
+
+  <!-- TOP HUD OVERLAY -->
+  <header id="hud-top" class="hidden fixed top-0 left-0 right-0 z-20 p-2 sm:p-4 pointer-events-none">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- Player & Group Info -->
+      <div class="glass-panel rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 flex items-center gap-3 pointer-events-auto">
+        <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center text-2xl shadow-inner">
+          🐕
+        </div>
+        <div>
+          <div id="hud-player-name" class="font-display font-bold text-amber-900 text-sm sm:text-base leading-tight">
+            Petualang Merauke
+          </div>
+          <div id="hud-group-name" class="text-xs font-bold text-amber-700">
+            Kelompok: -
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress & Score -->
+      <div class="glass-panel rounded-2xl px-3 py-2 sm:px-5 sm:py-2.5 flex items-center gap-4 sm:gap-6 pointer-events-auto">
+        <div class="text-center">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700">Pos Selesai</div>
+          <div id="hud-progress" class="font-display font-bold text-emerald-700 text-base sm:text-xl">0 / 10</div>
+        </div>
+        <div class="h-8 w-0.5 bg-amber-300"></div>
+        <div class="text-center">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700">Skor</div>
+          <div id="hud-score" class="font-display font-bold text-amber-600 text-base sm:text-xl">0</div>
+        </div>
+      </div>
+
+      <!-- Camera, BGM & Utility Buttons -->
+      <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+        <button id="btn-toggle-bgm" class="btn-3d bg-teal-500 hover:bg-teal-600 text-white font-display font-bold text-xs sm:text-sm px-3 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer" title="Hidup/Matikan Musik Latar">
+          <span>🎵</span>
+          <span id="bgm-mode-label">Musik: ON</span>
+        </button>
+        <button id="btn-toggle-cam" class="btn-3d bg-sky-500 hover:bg-sky-600 text-white font-display font-bold text-xs sm:text-sm px-3 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer" title="Ubah Sudut Kamera 3D">
+          <span>🎥</span>
+          <span id="cam-mode-label">Kamera: Ikuti</span>
+        </button>
+        <button id="btn-open-story" class="btn-3d bg-emerald-500 hover:bg-emerald-600 text-white font-display font-bold text-xs sm:text-sm px-3 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer" title="Simak Audio Cerita Rakyat">
+          <span>🎧</span>
+          <span class="hidden sm:inline">Cerita</span>
+        </button>
+        <button id="btn-open-teacher" class="btn-3d bg-amber-600 hover:bg-amber-700 text-white font-display font-bold text-xs sm:text-sm px-3 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer" title="Unggah & Kelola Rekaman Suara">
+          <span>🎙️</span>
+          <span class="hidden sm:inline">Audio Soal</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Station Banner / Status Pill -->
+    <div class="max-w-xl mx-auto mt-2 text-center pointer-events-none">
+      <div id="hud-status-pill" class="inline-flex items-center gap-2 bg-slate-900/80 text-amber-100 border-2 border-amber-400 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold shadow-lg">
+        <span id="status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+        <span id="hud-status-text">Nggarembu siap menjelajah hutan Merauke!</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- BOTTOM ACTION BAR -->
+  <div id="hud-bottom" class="hidden fixed bottom-4 left-0 right-0 z-20 px-4 pointer-events-none">
+    <div class="max-w-lg mx-auto flex flex-col items-center gap-2">
+      <button id="btn-start-journey" class="btn-3d pulse-ring pointer-events-auto bg-gradient-to-r from-emerald-500 to-green-600 text-white font-display font-bold text-base sm:text-lg px-7 py-3.5 rounded-2xl border-2 border-white flex items-center gap-3 cursor-pointer">
+        <span class="text-2xl">🐾</span>
+        <span id="btn-journey-text">Mulai Petualangan Nggarembu!</span>
+      </button>
+      <div class="text-[11px] sm:text-xs font-bold text-white bg-slate-900/70 px-3 py-1 rounded-full backdrop-blur-sm">
+        💡 Geser layar untuk memutar kamera 3D • Scroll/Cubit untuk zoom
+      </div>
+    </div>
+  </div>
+
+  <!-- START / WELCOME SCREEN MODAL -->
+  <section id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl max-w-xl w-full p-5 sm:p-7 text-center relative overflow-hidden">
+      <!-- Top Bar on Welcome Screen: Cute BGM Toggle + Teacher Dashboard Button -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <button id="btn-start-bgm" class="btn-3d bg-teal-500 hover:bg-teal-600 text-white font-display font-bold text-xs px-3 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer" title="Hidup/Matikan Backsound Lucu Halaman Depan">
+          <span>🎶</span>
+          <span id="start-bgm-label">Musik Depan: ON</span>
+        </button>
+        <button id="btn-open-dashboard-start" class="btn-3d bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-xs px-3.5 py-1.5 rounded-xl flex items-center gap-1.5 cursor-pointer" title="Lihat Rekap Hasil Jawaban Murid (Khusus Guru)">
+          <span>🔒</span>
+          <span>Dashboard Guru</span>
+        </button>
+      </div>
+
+      <div class="inline-flex items-center gap-2 bg-amber-200/90 text-amber-900 font-extrabold text-xs px-3.5 py-1 rounded-full mb-2 border border-amber-400">
+        <span>🌴</span>
+        <span>MEDIA EVALUASI 3D • BAHASA INDONESIA KELAS V SD</span>
+      </div>
+
+      <div class="float-slow text-5xl sm:text-6xl mb-1">🐕🧭</div>
+
+      <h1 class="font-display text-2xl sm:text-3xl font-bold text-amber-900 leading-tight">
+        PETUALANGAN NGGAREMBU
+      </h1>
+      <p class="font-display text-sm sm:text-base font-semibold text-emerald-700 mt-1 mb-3">
+        Menjelajahi Jejak Suku-Suku di Merauke
+      </p>
+
+      <div class="bg-amber-100/80 border-2 border-amber-300 rounded-2xl p-3 text-left text-xs sm:text-sm text-amber-950 mb-4 space-y-1">
+        <p class="font-bold flex items-center gap-1.5">
+          <span>🎧</span> <span>Petualangan Menyimak 3D (Metode Dictoglass):</span>
+        </p>
+        <p class="text-amber-900 leading-relaxed">
+          Ikuti perjalanan <strong>Nggarembu</strong> melewati <strong>10 pos petualangan</strong> di dunia 3D Merauke. Dengarkan baik-baik rekaman suara soal di setiap pos sebelum memilih jawaban! (Jawab benar langsung pada percobaan pertama untuk mendapatkan +10 poin).
+        </p>
+      </div>
+
+      <div class="space-y-2.5 text-left mb-4">
+        <div>
+          <label for="input-player-name" class="block text-xs font-extrabold text-amber-900 uppercase tracking-wide mb-1">
+            Nama Murid / Ketua Tim
+          </label>
+          <input id="input-player-name" type="text" placeholder="Contoh: Raka Pratama" class="w-full px-4 py-2.5 rounded-xl border-2 border-amber-400 bg-white font-bold text-slate-800 focus:outline-none focus:border-emerald-500 text-sm sm:text-base" />
+        </div>
+        <div>
+          <label for="input-group-name" class="block text-xs font-extrabold text-amber-900 uppercase tracking-wide mb-1">
+            Nama Kelompok
+          </label>
+          <input id="input-group-name" type="text" placeholder="Contoh: Kelompok Cenderawasih" class="w-full px-4 py-2.5 rounded-xl border-2 border-amber-400 bg-white font-bold text-slate-800 focus:outline-none focus:border-emerald-500 text-sm sm:text-base" />
+        </div>
+      </div>
+
+      <div id="start-error-msg" class="hidden mb-3 text-xs font-bold text-rose-700 bg-rose-100 border border-rose-300 px-3 py-2 rounded-xl">
+        Silakan isi Nama Murid dan Nama Kelompok terlebih dahulu ya!
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5 justify-center">
+        <button id="btn-enter-world" class="btn-3d flex-1 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-display font-bold text-base sm:text-lg py-3 px-6 rounded-2xl cursor-pointer">
+          🚀 Masuk ke Dunia 3D
+        </button>
+        <button id="btn-start-story-preview" class="btn-3d bg-emerald-600 text-white font-display font-bold text-sm py-3 px-4 rounded-2xl cursor-pointer">
+          🎧 Simak Cerita
+        </button>
+        <button id="btn-start-studio" class="btn-3d bg-amber-700 text-white font-display font-bold text-sm py-3 px-4 rounded-2xl cursor-pointer" title="Unggah atau Rekam File Audio Anda">
+          🎙️ Audio Soal
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUESTION MODAL (Audio-Only Question Delivery) -->
+  <section id="question-modal" class="hidden fixed inset-0 z-30 flex items-end sm:items-center justify-center p-3 sm:p-6 bg-slate-950/45 backdrop-blur-[2px]">
+    <div class="glass-panel rounded-3xl max-w-2xl w-full p-5 sm:p-7 max-h-[90vh] overflow-y-auto custom-scroll">
+      <!-- Header -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-amber-200">
+        <div class="flex items-center gap-2.5">
+          <span id="q-badge-num" class="bg-amber-500 text-white font-display font-bold px-3.5 py-1 rounded-xl text-sm sm:text-base shadow">
+            POS 1 / 10
+          </span>
+          <span id="q-tp-tag" class="bg-sky-100 text-sky-800 border border-sky-300 font-extrabold px-2.5 py-1 rounded-lg text-xs">
+            TP 1 • Urutan Kejadian (C3)
+          </span>
+        </div>
+        <div id="q-station-title" class="font-display font-bold text-emerald-800 text-sm sm:text-base">
+          Hutan Tempat Tinggal Si Lelaki
+        </div>
+      </div>
+
+      <!-- Audio-Only Listening Box -->
+      <div class="my-4 p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-amber-100 to-orange-100 border-2 border-amber-300 text-center">
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 mb-2">
+          <div id="audio-wave-icon" class="w-12 h-12 rounded-full bg-amber-500 text-white flex items-center justify-center text-2xl shadow-md">
+            🔊
+          </div>
+          <div class="text-center sm:text-left">
+            <h3 class="font-display font-bold text-amber-950 text-base sm:text-lg">
+              Simak Pertanyaan Audio dengan Seksama!
+            </h3>
+            <p id="audio-status-label" class="text-xs sm:text-sm font-bold text-amber-800">
+              Menyiapkan audio rekaman...
+            </p>
+          </div>
+        </div>
+
+        <div class="mt-3 flex flex-wrap items-center justify-center gap-2.5">
+          <button id="btn-replay-audio" class="btn-3d bg-sky-500 hover:bg-sky-600 text-white font-display font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl flex items-center gap-2 cursor-pointer">
+            <span>🔁</span>
+            <span>Putar Ulang Soal</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Options A, B, C, D -->
+      <div id="options-container" class="grid grid-cols-1 gap-2.5 my-3">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Feedback Box (No Clue / No Hint on Wrong Answer) -->
+      <div id="feedback-box" class="hidden mt-4 p-4 rounded-2xl border-2 text-sm sm:text-base font-bold">
+        <div id="feedback-title" class="font-display text-base sm:text-lg mb-0.5"></div>
+        <div id="feedback-message" class="text-xs sm:text-sm font-semibold leading-relaxed"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STORY FOLKTALE MODAL (Audio-Only Listening Mode) -->
+  <section id="story-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-6 bg-slate-950/60 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl max-w-xl w-full p-5 sm:p-7 flex flex-col">
+      <div class="flex items-center justify-between gap-2 pb-3 border-b-2 border-amber-200">
+        <div class="flex items-center gap-3">
+          <span class="text-3xl">🎧</span>
+          <div>
+            <h3 class="font-display text-lg sm:text-xl font-bold text-amber-900">Simak Cerita Rakyat</h3>
+            <p class="text-xs font-semibold text-amber-700">Tersebarnya Suku-Suku di Merauke (Mode Menyimak)</p>
+          </div>
+        </div>
+        <button id="btn-close-story" class="w-10 h-10 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-lg cursor-pointer">✕</button>
+      </div>
+
+      <div class="my-4 p-6 rounded-2xl bg-amber-50/95 border-2 border-amber-200 text-center flex flex-col items-center justify-center gap-3">
+        <div id="story-wave-icon" class="w-16 h-16 rounded-full bg-gradient-to-br from-emerald-400 to-teal-600 text-white flex items-center justify-center text-3xl shadow-md">
+          🔊
+        </div>
+        <p class="font-display font-bold text-amber-900 text-base sm:text-lg">
+          Dengarkan Cerita Rakyat dengan Seksama!
+        </p>
+        <p id="story-audio-status" class="text-xs sm:text-sm font-semibold text-slate-600 max-w-md leading-relaxed">
+          Tekan tombol <strong>Putar Audio Cerita</strong> di bawah ini untuk mendengarkan rekaman cerita rakyat.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap justify-between items-center gap-2 pt-3 border-t-2 border-amber-200">
+        <button id="btn-read-story" class="btn-3d bg-emerald-500 hover:bg-emerald-600 text-white font-display font-bold px-5 py-2.5 rounded-xl text-sm cursor-pointer">
+          🔊 Putar Audio Cerita
+        </button>
+        <button id="btn-stop-story" class="btn-3d bg-slate-200 hover:bg-slate-300 text-slate-800 font-display font-bold px-4 py-2.5 rounded-xl text-sm cursor-pointer">
+          ⏹️ Hentikan Suara
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- STUDIO VOICE RECORDING & UPLOAD MODAL (12 SLOTS ONLY) -->
+  <section id="teacher-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center p-2 sm:p-5 bg-slate-950/70 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl max-w-4xl w-full p-4 sm:p-6 max-h-[92vh] flex flex-col">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-amber-200">
+        <div>
+          <h3 class="font-display text-lg sm:text-xl font-bold text-amber-900">🎙️ Pengelola Audio Rekaman Anda (12 Slot)</h3>
+          <p class="text-xs font-semibold text-amber-700">Seluruh 12 slot otomatis memuat file <code>.aac</code> dari folder <code>audio/</code>. Anda juga dapat mengganti sementara lewat unggah/rekam langsung.</p>
+        </div>
+        <button id="btn-close-teacher" class="w-10 h-10 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-lg cursor-pointer">✕</button>
+      </div>
+
+      <!-- Backup / Restore Audio Pack Bar -->
+      <div class="mt-3 p-3 rounded-2xl bg-sky-50 border-2 border-sky-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="font-bold text-sky-900">
+          💾 Status Audio: <span id="recorded-count-badge">12 / 12</span> rekaman siap diputar.
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-export-audio-pack" class="btn-3d bg-sky-600 text-white font-display font-bold px-3 py-1.5 rounded-xl cursor-pointer">
+            ⬇️ Unduh Paket Suara (.json)
+          </button>
+          <label class="btn-3d bg-indigo-600 text-white font-display font-bold px-3 py-1.5 rounded-xl cursor-pointer">
+            ⬆️ Muat Paket Suara
+            <input id="input-import-audio-pack" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Recording Slots List -->
+      <div id="studio-slots-list" class="overflow-y-auto custom-scroll my-3 space-y-3 pr-1 flex-1">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t-2 border-amber-200">
+        <button id="btn-done-studio" class="btn-3d bg-emerald-600 text-white font-display font-bold px-5 py-2.5 rounded-xl text-sm cursor-pointer">
+          ✅ Selesai & Tutup
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TEACHER PIN LOCK MODAL -->
+  <section id="teacher-pin-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl max-w-md w-full p-6 text-center space-y-4">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-3xl shadow-md">
+        🔐
+      </div>
+      <div>
+        <h3 class="font-display text-xl font-bold text-amber-950">Akses Khusus Guru</h3>
+        <p class="text-xs font-semibold text-slate-600 mt-1">
+          Masukkan PIN Guru untuk membuka Dashboard Rekap Hasil Pekerjaan Murid.
+        </p>
+      </div>
+      <div>
+        <input id="input-teacher-pin" type="password" inputmode="numeric" maxlength="8" placeholder="Masukkan PIN (Default: 1234)" class="w-full text-center tracking-widest text-lg font-display font-bold px-4 py-3 rounded-xl border-2 border-indigo-400 bg-white text-slate-800 focus:outline-none focus:border-indigo-600" />
+        <p id="pin-error-text" class="hidden text-xs font-bold text-rose-600 mt-2">
+          PIN salah! Silakan coba lagi.
+        </p>
+      </div>
+      <div class="flex gap-2.5">
+        <button id="btn-cancel-pin" class="btn-3d flex-1 bg-slate-200 hover:bg-slate-300 text-slate-800 font-display font-bold py-2.5 rounded-xl text-sm cursor-pointer">
+          Batal
+        </button>
+        <button id="btn-submit-pin" class="btn-3d flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold py-2.5 rounded-xl text-sm cursor-pointer">
+          🔓 Buka Dashboard
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TEACHER RESULTS DASHBOARD MODAL (MULTI-STUDENT VIEW) -->
+  <section id="teacher-dashboard-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-5 bg-slate-950/80 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl max-w-6xl w-full p-4 sm:p-6 max-h-[94vh] flex flex-col">
+      <!-- Top Header -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-amber-200">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl shadow">
+            📊
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="font-display text-lg sm:text-2xl font-bold text-amber-950">
+                Dashboard Hasil Pekerjaan Murid (Khusus Guru)
+              </h3>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-900 border border-emerald-300">
+                ☁️ Terhubung Cloud Google Sheet
+              </span>
+            </div>
+            <p class="text-xs font-semibold text-slate-600">
+              Pantau nilai, jumlah salah, dan detail pilihan jawaban seluruh murid/kelompok dari berbagai perangkat.
+            </p>
+          </div>
+        </div>
+        <button id="btn-close-dashboard" class="w-10 h-10 rounded-full bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold text-lg cursor-pointer">✕</button>
+      </div>
+
+      <!-- Summary Cards & Teacher Controls -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 my-3">
+        <div class="bg-white border-2 border-indigo-200 rounded-2xl p-3 text-center">
+          <div class="text-[11px] font-extrabold uppercase text-indigo-700">Total Murid / Tim</div>
+          <div id="dash-total-students" class="font-display text-2xl font-bold text-indigo-900">0</div>
+        </div>
+        <div class="bg-white border-2 border-emerald-200 rounded-2xl p-3 text-center">
+          <div class="text-[11px] font-extrabold uppercase text-emerald-700">Rata-Rata Skor</div>
+          <div id="dash-avg-score" class="font-display text-2xl font-bold text-emerald-700">0</div>
+        </div>
+        <div class="bg-white border-2 border-amber-200 rounded-2xl p-3 text-center">
+          <div class="text-[11px] font-extrabold uppercase text-amber-700">Skor Tertinggi</div>
+          <div id="dash-max-score" class="font-display text-2xl font-bold text-amber-700">0</div>
+        </div>
+        <div class="bg-white border-2 border-sky-200 rounded-2xl p-3 flex flex-col justify-center gap-1.5">
+          <div class="flex items-center gap-1">
+            <input id="input-new-pin" type="password" inputmode="numeric" maxlength="8" placeholder="PIN Baru" class="w-full px-2 py-1 text-xs font-bold border border-sky-300 rounded-lg bg-sky-50" />
+            <button id="btn-save-new-pin" class="bg-sky-600 hover:bg-sky-700 text-white font-bold text-[11px] px-2.5 py-1 rounded-lg cursor-pointer shrink-0">
+              Ubah PIN
+            </button>
+          </div>
+          <div id="pin-changed-msg" class="text-[10px] font-bold text-emerald-700 hidden">PIN diperbarui!</div>
+        </div>
+      </div>
+
+      <!-- Action Toolbar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <input id="dash-search-input" type="text" placeholder="🔍 Cari nama murid atau kelompok..." class="px-3.5 py-2 rounded-xl border-2 border-amber-300 bg-white text-xs sm:text-sm font-bold text-slate-800 focus:outline-none focus:border-indigo-500 w-full sm:w-72" />
+        <div class="flex flex-wrap gap-2">
+          <button id="btn-refresh-cloud" class="btn-3d bg-sky-600 hover:bg-sky-700 text-white font-display font-bold text-xs px-3.5 py-2 rounded-xl cursor-pointer">
+            🔄 Muat Ulang Cloud
+          </button>
+          <button id="btn-export-csv" class="btn-3d bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-xs px-3.5 py-2 rounded-xl cursor-pointer">
+            📥 Unduh Rekap Excel (.csv)
+          </button>
+          <button id="btn-clear-results" class="btn-3d bg-rose-600 hover:bg-rose-700 text-white font-display font-bold text-xs px-3.5 py-2 rounded-xl cursor-pointer">
+            🗑️ Hapus Data Lokal
+          </button>
+        </div>
+      </div>
+
+      <!-- Multi-Student Results Table -->
+      <div class="overflow-auto custom-scroll flex-1 rounded-2xl border-2 border-amber-300 bg-white">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-amber-100 text-amber-950 font-extrabold uppercase sticky top-0 z-10 border-b-2 border-amber-300">
+            <tr>
+              <th class="p-2.5">No</th>
+              <th class="p-2.5">Nama Murid</th>
+              <th class="p-2.5">Kelompok</th>
+              <th class="p-2.5 text-center">Skor</th>
+              <th class="p-2.5 text-center">Benar Langsung</th>
+              <th class="p-2.5 text-center">Total Salah</th>
+              <th class="p-2.5">Rincian Jawaban (Pos 1 – Pos 10)</th>
+              <th class="p-2.5">Waktu Selesai</th>
+            </tr>
+          </thead>
+          <tbody id="dash-table-body" class="divide-y divide-amber-100 font-semibold text-slate-700">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- FINAL RESULT MODAL -->
+  <section id="result-screen" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="glass-panel rounded-3xl max-w-xl w-full p-6 sm:p-8 text-center">
+      <div class="text-5xl sm:text-6xl mb-2 float-slow">🏆🐕🎉</div>
+      <h2 class="font-display text-2xl sm:text-3xl font-bold text-amber-900">
+        PETUALANGAN SELESAI!
+      </h2>
+      <p class="text-xs sm:text-sm font-bold text-emerald-700 mt-1">
+        Nggarembu telah tiba di Kampung Persatuan Merauke!
+      </p>
+
+      <div class="my-5 bg-white/90 rounded-2xl p-4 border-2 border-amber-300 space-y-2">
+        <div class="text-sm font-extrabold text-slate-700">
+          Petualang: <span id="res-player-name" class="text-amber-800">-</span>
+        </div>
+        <div class="text-xs font-bold text-slate-500">
+          Kelompok: <span id="res-group-name" class="text-emerald-700">-</span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 pt-3">
+          <div class="bg-emerald-50 border border-emerald-300 rounded-xl p-2.5">
+            <div class="text-[11px] font-extrabold text-emerald-700 uppercase">Benar Langsung</div>
+            <div id="res-correct" class="font-display text-xl sm:text-2xl font-bold text-emerald-700">10</div>
+          </div>
+          <div class="bg-rose-50 border border-rose-300 rounded-xl p-2.5">
+            <div class="text-[11px] font-extrabold text-rose-700 uppercase">Total Salah</div>
+            <div id="res-wrong" class="font-display text-xl sm:text-2xl font-bold text-rose-600">0</div>
+          </div>
+          <div class="bg-amber-100 border border-amber-400 rounded-xl p-2.5">
+            <div class="text-[11px] font-extrabold text-amber-800 uppercase">Skor Akhir</div>
+            <div id="res-score" class="font-display text-xl sm:text-2xl font-bold text-amber-700">100</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="res-appreciation" class="p-4 rounded-2xl bg-emerald-100/90 border-2 border-emerald-400 text-emerald-950 font-bold text-xs sm:text-sm leading-relaxed mb-5">
+        Luar biasa! Kamu menyimak cerita dengan sangat teliti dan berhasil membantu Nggarembu menelusuri jejak persatuan suku-suku di Merauke!
+      </div>
+
+      <div class="mb-4">
+        <button id="btn-submit-cloud-manual" class="btn-3d w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-display font-bold text-base py-3 px-5 rounded-2xl cursor-pointer">
+          📤 Kirim Jawaban ke Guru
+        </button>
+        <div id="cloud-submit-status" class="text-xs font-bold text-sky-700 mt-2">
+          Menyiapkan pengiriman nilai ke Google Sheets...
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button id="btn-restart-game" class="btn-3d flex-1 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-display font-bold text-base py-3.5 px-5 rounded-2xl cursor-pointer">
+          🔄 Giliran Murid Berikutnya
+        </button>
+        <button id="btn-open-dashboard-end" class="btn-3d bg-indigo-600 hover:bg-indigo-700 text-white font-display font-bold text-sm py-3.5 px-4 rounded-2xl cursor-pointer">
+          🔒 Dashboard Guru
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- THREE.JS MULTI-CDN LOADER & FULL 3D GAME ENGINE -->
+  <script>
+    (function loadThreeAndInit() {
+      const cdnList = [
+        "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js",
+        "https://unpkg.com/three@0.128.0/build/three.min.js",
+        "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"
+      ];
+      let idx = 0;
+      function tryLoad() {
+        if (window.THREE) {
+          initGameApp();
+          return;
+        }
+        if (idx >= cdnList.length) {
+          console.error("Gagal memuat Three.js dari CDN.");
+          return;
+        }
+        const script = document.createElement("script");
+        script.src = cdnList[idx++];
+        script.onload = function () {
+          if (window.THREE) initGameApp();
+          else tryLoad();
+        };
+        script.onerror = tryLoad;
+        document.head.appendChild(script);
+      }
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", tryLoad);
+      } else {
+        tryLoad();
+      }
+    })();
+
+    function initGameApp() {
+      // =========================================================================
+      // 1. DATA 10 POS EVALUASI (SESUAI NASKAH CERITA & AUDIO POS 9 TERBARU)
+      // Urutan indeks kunci benar (0=A, 1=B, 2=C, 3=D):
+      // Pos 1: 1 (B) | Pos 2: 2 (C) | Pos 3: 0 (A) | Pos 4: 3 (D) | Pos 5: 1 (B)
+      // Pos 6: 2 (C) | Pos 7: 3 (D) | Pos 8: 0 (A) | Pos 9: 1 (B) | Pos 10: 2 (C)
+      // =========================================================================
+      const stationsData = [
+        {
+          id: 1,
+          title: "Pos 1: Hutan Tempat Tinggal Si Lelaki",
+          tp: "TP 1 • Urutan Kejadian (C3)",
+          question: "Bagaimana sikap kedua anjing Nggarembu setiap kali hendak diajak berburu oleh si lelaki?",
+          options: [
+            "Selalu bersembunyi di belakang pondok karena takut dengan hutan lebat",
+            "Selalu bersemangat, ekor mereka berkibas-kibas dan mereka melonjak-lonjak senang",
+            "Selalu tertidur pulas dan menolak bangun hingga siang hari",
+            "Selalu berlari menjauh menuju ke tepi pantai sendirian"
+          ],
+          correct: 1
+        },
+        {
+          id: 2,
+          title: "Pos 2: Misteri Anjing Kekenyangan",
+          tp: "TP 1 • Urutan Kejadian (C3)",
+          question: "Kejadian aneh apa yang dialami si lelaki ketika kedua anjing Nggarembu pulang pada sore hari?",
+          options: [
+            "Kedua anjing pulang sambil membawa ikan besar dari muara sungai",
+            "Kedua anjing pulang dengan bulu basah kuyup terkena hujan lebat",
+            "Kedua anjing pulang dengan perut penuh dan kekenyangan padahal hanya ia manusia di situ",
+            "Kedua anjing pulang dengan kaki pincang akibat terjatuh di jurang"
+          ],
+          correct: 2
+        },
+        {
+          id: 3,
+          title: "Pos 3: Jejak di Bawah Pohon Enau",
+          tp: "TP 1 • Urutan Kejadian (C3)",
+          question: "Apa yang dilihat si lelaki ketika mengikuti kedua anjingnya pada suatu pagi?",
+          options: [
+            "Kedua anjingnya sedang memakan tulang dan daging yang tersebar di bawah sebuah pohon enau",
+            "Kedua anjingnya sedang memakan buah enau yang jatuh berserakan di tanah",
+            "Kedua anjingnya sedang bermain dengan sekawanan burung cenderawasih",
+            "Kedua anjingnya menggali lubang besar di dekat tumpukan batu karang"
+          ],
+          correct: 0
+        },
+        {
+          id: 4,
+          title: "Pos 4: Suara dari Dalam Pohon",
+          tp: "TP 1 • Urutan Kejadian (C3)",
+          question: "Kejutan apa yang diterima si lelaki saat mendekati pohon enau tersebut?",
+          options: [
+            "Ia melihat kilauan cahaya emas memancar dari puncak pohon enau",
+            "Ia menemukan mata air hangat yang menyembur dari akar pohon",
+            "Ia melihat pohon enau itu tiba-tiba bergerak berpindah tempat",
+            "Ia mendengar suara-suara percakapan manusia dari dalam pohon enau itu"
+          ],
+          correct: 3
+        },
+        {
+          id: 5,
+          title: "Pos 5: Membongkar Pohon Enau",
+          tp: "TP 1 • Urutan Kejadian (C3)",
+          question: "Mengapa si lelaki merasa kesal lalu segera membongkar pohon enau tersebut?",
+          options: [
+            "Karena batang pohon enau itu menghalangi jalan pulang menuju pondoknya",
+            "Karena ia kesal ada manusia yang tinggal di daerahnya tanpa minta izin",
+            "Karena ia ingin mengambil kayu pohon enau untuk membuat perahu baru",
+            "Karena kedua anjingnya terus menggonggong tanpa henti ke arah dahan pohon"
+          ],
+          correct: 1
+        },
+        {
+          id: 6,
+          title: "Pos 6: Pertemuan dengan Manusia Pohon",
+          tp: "TP 1 • Urutan Kejadian (C3)",
+          question: "Apa yang dilakukan para manusia pohon setelah berhamburan keluar dan ditanya oleh si lelaki?",
+          options: [
+            "Mereka langsung berlari berpencar ke dalam hutan tanpa mengucapkan sepatah kata",
+            "Mereka marah kepada si lelaki karena tempat tinggal mereka dibongkar",
+            "Mereka berbicara dalam bahasa berbeda-beda dan meminta maaf karena tinggal tanpa izin",
+            "Mereka mengajak si lelaki masuk ke dalam rongga pohon enau bersama-sama"
+          ],
+          correct: 2
+        },
+        {
+          id: 7,
+          title: "Pos 7: Pembagian Wilayah Tingkat Bawah",
+          tp: "TP 2 • Pemahaman Isi Cerita (C4)",
+          question: "Ke manakah kelompok manusia yang tinggal di tingkat dua, tingkat tiga, dan tingkat empat pohon enau diminta pindah?",
+          options: [
+            "Tingkat dua ke Kimaam, tingkat tiga ke Kali Maro, tingkat empat ke pesisir pantai",
+            "Tingkat dua ke pesisir pantai, tingkat tiga ke Yanggandur, tingkat empat ke Kimaam",
+            "Tingkat dua ke Wasuri, tingkat tiga ke Kimaam, tingkat empat ke Yanggandur",
+            "Tingkat dua ke Yanggandur, tingkat tiga ke kampung Yerew, tingkat empat ke kampung Wasuri (Maraori)"
+          ],
+          correct: 3
+        },
+        {
+          id: 8,
+          title: "Pos 8: Suku Marind dan Kimaam",
+          tp: "TP 2 • Pemahaman Isi Cerita (C4)",
+          question: "Apa perbedaan tempat tinggal kelompok pemakai tempat sirih yang berbadan besar (Suku Marind) dan yang berbadan kecil?",
+          options: [
+            "Suku Marind yang berbadan besar diminta tinggal di pesisir pantai, sedangkan yang berbadan kecil tinggal di Kimaam",
+            "Suku Marind yang berbadan besar diminta tinggal di Kimaam, sedangkan yang berbadan kecil tinggal di pesisir pantai",
+            "Keduanya sama-sama diminta tinggal di seberang Kali Maro",
+            "Suku Marind tinggal di kampung Yerew, sedangkan yang berbadan kecil tinggal di Yanggandur"
+          ],
+          correct: 0
+        },
+        {
+          id: 9,
+          title: "Pos 9: Sikap Bijaksana Si Lelaki",
+          tp: "TP 2 • Pemahaman Isi Cerita (C4)",
+          question: "Sikap terpuji apakah yang ditunjukkan si lelaki ketika para manusia pohon mengakui kesalahan dan meminta maaf?",
+          options: [
+            "Tetap marah besar dan mengusir mereka keluar dari hutan tanpa memberi tempat tinggal",
+            "Memaafkan kesalahan mereka dengan bijaksana dan membagi wilayah tempat tinggal secara adil",
+            "Meminta imbalan harta benda sebelum mengizinkan mereka tinggal di sekitar hutan",
+            "Mengurung mereka kembali di dalam batang pohon enau sebagai hukuman"
+          ],
+          correct: 1
+        },
+        {
+          id: 10,
+          title: "Pos 10: Kampung Persatuan Merauke",
+          tp: "Pengayaan • Nilai Moral & Persatuan",
+          question: "Nilai moral dan persatuan apa yang dapat kita teladani dari kisah tersebarnya suku-suku di Merauke?",
+          options: [
+            "Hanya mau berteman dengan orang yang berasal dari daerah dan bahasa yang sama",
+            "Menutup diri dari suku lain agar budaya sendiri tidak dikenal orang lain",
+            "Meminta izin dengan sopan, saling memaafkan, dan hidup rukun meski berbeda suku dan bahasa",
+            "Saling bersaing memperebutkan wilayah agar menjadi kelompok paling berkuasa"
+          ],
+          correct: 2
+        }
+      ];
+
+      // =========================================================================
+      // 2. GAME STATE & CLOUD SYNC STORAGE (GOOGLE SHEETS + LOCALSTORAGE)
+      // =========================================================================
+      const RESULTS_STORAGE_KEY = "NggarembuStudentResults_v1";
+      const TEACHER_PIN_KEY = "NggarembuTeacherPIN_v1";
+      const CLOUD_ENDPOINT_URL = "https://script.google.com/macros/s/AKfycbz0lCq-C8cH9fKkwHlvDFUUVWhR3bSxFb17Z-6t-BgVm_9conD4Shal_FN5f6bM7zuq/exec";
+
+      function getTeacherPIN() {
+        return localStorage.getItem(TEACHER_PIN_KEY) || "1234";
+      }
+      function setTeacherPIN(newPin) {
+        localStorage.setItem(TEACHER_PIN_KEY, newPin);
+      }
+
+      function loadAllStudentResults() {
+        try {
+          const raw = localStorage.getItem(RESULTS_STORAGE_KEY);
+          return raw ? JSON.parse(raw) : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      let lastCompletedRecord = null;
+
+      async function sendRecordToCloud(record) {
+        if (!record || !CLOUD_ENDPOINT_URL || !CLOUD_ENDPOINT_URL.startsWith("http")) return false;
+        const statusEl = document.getElementById("cloud-submit-status");
+        const btnEl = document.getElementById("btn-submit-cloud-manual");
+        if (statusEl) {
+          statusEl.textContent = "⏳ Sedang mengirim nilai ke Google Sheets Guru...";
+          statusEl.className = "text-xs font-bold text-sky-700 mt-2";
+        }
+        if (btnEl) btnEl.disabled = true;
+        try {
+          await fetch(CLOUD_ENDPOINT_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({ action: "save_result", record })
+          });
+          if (statusEl) {
+            statusEl.textContent = "✅ Nilai berhasil dikirim ke Google Sheets Guru!";
+            statusEl.className = "text-xs font-extrabold text-emerald-700 mt-2";
+          }
+          if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.innerHTML = "✅ Nilai Terkirim (Kirim Ulang)";
+          }
+          return true;
+        } catch (err) {
+          console.warn("Gagal kirim ke cloud:", err);
+          if (statusEl) {
+            statusEl.textContent = "⚠️ Gagal mengirim otomatis. Klik tombol Kirim Jawaban ke Guru di bawah.";
+            statusEl.className = "text-xs font-bold text-rose-600 mt-2";
+          }
+          if (btnEl) btnEl.disabled = false;
+          return false;
+        }
+      }
+
+      async function saveStudentResultRecord(record) {
+        record.id = "ng_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        lastCompletedRecord = record;
+        try {
+          const list = loadAllStudentResults();
+          list.unshift(record);
+          localStorage.setItem(RESULTS_STORAGE_KEY, JSON.stringify(list));
+        } catch (e) {}
+
+        await sendRecordToCloud(record);
+      }
+
+      async function syncResultsFromCloud() {
+        if (!CLOUD_ENDPOINT_URL || !CLOUD_ENDPOINT_URL.startsWith("http")) return;
+        try {
+          const sep = CLOUD_ENDPOINT_URL.includes("?") ? "&" : "?";
+          const res = await fetch(CLOUD_ENDPOINT_URL + sep + "t=" + Date.now());
+          const data = await res.json();
+          if (data && data.ok && Array.isArray(data.records)) {
+            const localList = loadAllStudentResults();
+            const map = new Map();
+            data.records.forEach((r) => {
+              const key = r.id || (r.playerName + "_" + r.completedAt);
+              map.set(key, r);
+            });
+            localList.forEach((r) => {
+              const key = r.id || (r.playerName + "_" + r.completedAt);
+              if (!map.has(key)) map.set(key, r);
+            });
+            localStorage.setItem(RESULTS_STORAGE_KEY, JSON.stringify(Array.from(map.values())));
+          }
+        } catch (err) {
+          console.warn("Gagal menarik data cloud:", err);
+        }
+      }
+
+      const state = {
+        playerName: "",
+        groupName: "",
+        started: false,
+        currentStationIndex: 0,
+        completedStations: new Array(10).fill(false),
+        stationAttemptsLog: Array.from({ length: 10 }, () => []),
+        stationHasMistake: new Array(10).fill(false),
+        score: 0,
+        correctCount: 0,
+        wrongAttempts: 0,
+        isMoving: false,
+        atStationModal: false,
+        finished: false,
+        curveProgress: 0.0,
+        targetProgress: 0.0,
+        cameraMode: "follow",
+        jumpTimer: 0,
+        shakeTimer: 0
+      };
+
+      // =========================================================================
+      // 3. PERMANENT HOSTED AUDIO (SESUAI NAMA ASLI FILE .AAC DI FOLDER audio/)
+      // =========================================================================
+      let audioCtx = null;
+      let activeHtmlAudio = null;
+      let bgmEnabled = true;
+      let bgmInterval = null;
+      let bgmStep = 0;
+
+      const defaultHostedAudioURLs = {
+        slot_1_story: "audio/cerita nggarembu full.aac",
+        slot_2_intro: "audio/Petunjuk Bermain (Tutorial Singkat).aac",
+        slot_3_pos1: "audio/pos 1.aac",
+        slot_4_pos2: "audio/pos 2.aac",
+        slot_5_pos3: "audio/pos 3.aac",
+        slot_6_pos4: "audio/pos 4.aac",
+        slot_7_pos5: "audio/pos 5.aac",
+        slot_8_pos6: "audio/pos 6.aac",
+        slot_9_pos7: "audio/pos 7.aac",
+        slot_10_pos8: "audio/pos 8.aac",
+        slot_11_pos9: "audio/pos 9.aac",
+        slot_12_pos10: "audio/pos 10.aac"
+      };
+
+      const customAudioURLs = { ...defaultHostedAudioURLs };
+      const customAudioBlobs = {};
+
+      const voiceSlots = [
+        {
+          key: "slot_1_story",
+          label: "1. Cerita Rakyat Utuh (cerita nggarembu full.aac)",
+          guide: "Otomatis memakai audio/cerita nggarembu full.aac untuk tombol Simak Cerita."
+        },
+        {
+          key: "slot_2_intro",
+          label: "2. Petunjuk Bermain (Petunjuk Bermain (Tutorial Singkat).aac)",
+          guide: "Otomatis memakai audio/Petunjuk Bermain (Tutorial Singkat).aac saat masuk ke peta 3D."
+        },
+        {
+          key: "slot_3_pos1",
+          label: "3. Soal Pos 1 — Hutan Tempat Tinggal Si Lelaki (pos 1.aac)",
+          guide: "Otomatis memakai audio/pos 1.aac saat tiba di Pos 1 & saat Putar Ulang Soal."
+        },
+        {
+          key: "slot_4_pos2",
+          label: "4. Soal Pos 2 — Misteri Anjing Kekenyangan (pos 2.aac)",
+          guide: "Otomatis memakai audio/pos 2.aac saat tiba di Pos 2 & saat Putar Ulang Soal."
+        },
+        {
+          key: "slot_5_pos3",
+          label: "5. Soal Pos 3 — Jejak di Bawah Pohon Enau (pos 3.aac)",
+          guide: "Otomatis memakai audio/pos 3.aac saat tiba di Pos 3 & saat Putar Ulang Soal."
+        },
+        {
+          key: "slot_6_pos4",
+          label: "6. Soal Pos 4 — Suara dari Dalam Pohon (pos 4.aac)",
+          guide: "Otomatis memakai audio/pos 4.aac saat tiba di Pos 4 & saat Putar Ulang Soal."
+        },
+        {
+          key: "slot_7_pos5",
+          label: "7. Soal Pos 5 — Membongkar Pohon Enau (pos 5.aac)",
+          guide: "Otomatis memakai audio/pos 5.aac saat tiba di Pos 5 & saat Putar Ulang Soal."
+        },
+        {
+          key: "slot_8_pos6",
+          label: "8. Soal Pos 6 — Pertemuan dengan Manusia Pohon (pos 6.aac)",
+          guide: "Otomatis memakai audio/pos 6.aac saat tiba di Pos 6 & saat Putar Ulang Soal."
+        },
+        {
+          key: "slot_9_pos7",
+          label: "9. Soal Pos 7 — Pembagian Wilayah Tingkat Bawah (pos 7.aac)",
+          guide: "Otomatis memakai audio/pos 7.aac saat tiba di Pos 7 & saat Putar Ulang Soal."
+        },
+        {
+          key: "slot_10_pos8",
+          label: "10. Soal Pos 8 — Suku Marind dan Kimaam (pos 8.aac)",
+          guide: "Otomatis memakai audio/pos 8.aac saat tiba di Pos 8 & saat Putar Ulang Soal."
+        },
+        {
+          key: "slot_11_pos9",
+          label: "11. Soal Pos 9 — Sikap Bijaksana Si Lelaki (pos 9.aac)",
+          guide: "Otomatis memakai audio/pos 9.aac saat tiba di Pos 9 & saat Putar Ulang Soal."
+        },
+        {
+          key: "slot_12_pos10",
+          label: "12. Soal Pos 10 — Kampung Persatuan Merauke (pos 10.aac)",
+          guide: "Otomatis memakai audio/pos 10.aac saat tiba di Pos 10 & saat Putar Ulang Soal."
+        }
+      ];
+
+      const DB_NAME = "NggarembuVoice12DB";
+      const STORE_NAME = "recordings";
+
+      function openVoiceDB() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains(STORE_NAME)) {
+              db.createObjectStore(STORE_NAME);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      async function saveVoiceBlobToDB(key, blob) {
+        if (customAudioURLs[key] && customAudioURLs[key].startsWith("blob:")) {
+          URL.revokeObjectURL(customAudioURLs[key]);
+        }
+        customAudioBlobs[key] = blob;
+        customAudioURLs[key] = URL.createObjectURL(blob);
+        updateRecordedCountBadge();
+        try {
+          const db = await openVoiceDB();
+          const tx = db.transaction(STORE_NAME, "readwrite");
+          tx.objectStore(STORE_NAME).put(blob, key);
+        } catch (e) {}
+      }
+
+      async function deleteVoiceBlobFromDB(key) {
+        if (customAudioURLs[key] && customAudioURLs[key].startsWith("blob:")) {
+          URL.revokeObjectURL(customAudioURLs[key]);
+        }
+        delete customAudioBlobs[key];
+        if (defaultHostedAudioURLs[key]) {
+          customAudioURLs[key] = defaultHostedAudioURLs[key];
+        } else {
+          delete customAudioURLs[key];
+        }
+        updateRecordedCountBadge();
+        try {
+          const db = await openVoiceDB();
+          const tx = db.transaction(STORE_NAME, "readwrite");
+          tx.objectStore(STORE_NAME).delete(key);
+        } catch (e) {}
+      }
+
+      async function loadAllVoiceBlobsFromDB() {
+        updateRecordedCountBadge();
+        try {
+          const db = await openVoiceDB();
+          const tx = db.transaction(STORE_NAME, "readonly");
+          const store = tx.objectStore(STORE_NAME);
+          const keysReq = store.getAllKeys();
+          keysReq.onsuccess = () => {
+            const keys = keysReq.result || [];
+            keys.forEach((k) => {
+              const getReq = store.get(k);
+              getReq.onsuccess = () => {
+                const blob = getReq.result;
+                if (blob) {
+                  customAudioBlobs[k] = blob;
+                  customAudioURLs[k] = URL.createObjectURL(blob);
+                  updateRecordedCountBadge();
+                }
+              };
+            });
+          };
+        } catch (e) {}
+      }
+
+      function updateRecordedCountBadge() {
+        const badge = document.getElementById("recorded-count-badge");
+        if (badge) {
+          const count = Object.keys(customAudioURLs).length;
+          badge.textContent = count + " / " + voiceSlots.length;
+        }
+      }
+
+      loadAllVoiceBlobsFromDB();
+
+      // =========================================================================
+      // SOUND EFFECTS & CUTE PLAYFUL BACKGROUND MUSIC (START SCREEN + IN-GAME)
+      // =========================================================================
+      function ensureAudioCtx() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function playToneSequence(notes) {
+        try {
+          ensureAudioCtx();
+          if (!audioCtx || audioCtx.state !== "running") return;
+          const now = audioCtx.currentTime;
+          notes.forEach((n) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = n.type || "sine";
+            osc.frequency.setValueAtTime(n.freq, now + n.start);
+            if (n.slideTo) {
+              osc.frequency.exponentialRampToValueAtTime(n.slideTo, now + n.start + n.dur);
+            }
+            gain.gain.setValueAtTime(0.001, now + n.start);
+            gain.gain.exponentialRampToValueAtTime(n.vol || 0.12, now + n.start + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + n.start);
+            osc.stop(now + n.start + n.dur + 0.03);
+          });
+        } catch (e) {}
+      }
+
+      function playSfxStartWalk() {
+        playToneSequence([
+          { freq: 440, slideTo: 660, start: 0.0, dur: 0.12, type: "triangle", vol: 0.14 },
+          { freq: 520, slideTo: 780, start: 0.16, dur: 0.14, type: "triangle", vol: 0.15 },
+          { freq: 659.25, start: 0.34, dur: 0.12, type: "sine", vol: 0.10 },
+          { freq: 783.99, start: 0.46, dur: 0.18, type: "sine", vol: 0.11 }
+        ]);
+      }
+
+      function playSfxEnauSparkle() {
+        playToneSequence([
+          { freq: 587.33, start: 0.0, dur: 0.14, type: "sine", vol: 0.11 },
+          { freq: 739.99, start: 0.11, dur: 0.14, type: "sine", vol: 0.11 },
+          { freq: 880.0, start: 0.22, dur: 0.14, type: "sine", vol: 0.11 },
+          { freq: 1174.66, start: 0.33, dur: 0.28, type: "triangle", vol: 0.12 }
+        ]);
+      }
+
+      function playChimeArrival() {
+        playToneSequence([
+          { freq: 523.25, start: 0.0, dur: 0.15, type: "triangle", vol: 0.13 },
+          { freq: 659.25, start: 0.13, dur: 0.15, type: "triangle", vol: 0.13 },
+          { freq: 783.99, start: 0.26, dur: 0.25, type: "triangle", vol: 0.14 }
+        ]);
+      }
+
+      function playChimeSuccess() {
+        playToneSequence([
+          { freq: 523.25, start: 0.0, dur: 0.13, type: "triangle", vol: 0.15 },
+          { freq: 659.25, start: 0.11, dur: 0.13, type: "triangle", vol: 0.15 },
+          { freq: 783.99, start: 0.22, dur: 0.13, type: "triangle", vol: 0.15 },
+          { freq: 1046.5, start: 0.34, dur: 0.34, type: "triangle", vol: 0.17 }
+        ]);
+      }
+
+      function playChimeWrong() {
+        playToneSequence([
+          { freq: 349.23, start: 0.0, dur: 0.17, type: "sine", vol: 0.12 },
+          { freq: 293.66, start: 0.17, dur: 0.26, type: "sine", vol: 0.12 }
+        ]);
+      }
+
+      function playSfxVictoryFinale() {
+        playToneSequence([
+          { freq: 523.25, start: 0.0, dur: 0.14, type: "triangle", vol: 0.15 },
+          { freq: 659.25, start: 0.14, dur: 0.14, type: "triangle", vol: 0.15 },
+          { freq: 783.99, start: 0.28, dur: 0.14, type: "triangle", vol: 0.15 },
+          { freq: 1046.5, start: 0.42, dur: 0.24, type: "triangle", vol: 0.16 },
+          { freq: 880.0, start: 0.68, dur: 0.14, type: "triangle", vol: 0.15 },
+          { freq: 1046.5, start: 0.84, dur: 0.45, type: "triangle", vol: 0.18 }
+        ]);
+      }
+
+      const cuteBgmPattern = [
+        { lead: 523.25, bass: 261.63 },
+        { lead: 659.25, bass: 0 },
+        { lead: 783.99, bass: 392.00 },
+        { lead: 659.25, bass: 0 },
+        { lead: 880.00, bass: 349.23 },
+        { lead: 783.99, bass: 0 },
+        { lead: 659.25, bass: 392.00 },
+        { lead: 587.33, bass: 0 },
+        { lead: 523.25, bass: 261.63 },
+        { lead: 587.33, bass: 0 },
+        { lead: 659.25, bass: 329.63 },
+        { lead: 783.99, bass: 0 },
+        { lead: 1046.50, bass: 349.23 },
+        { lead: 880.00, bass: 392.00 },
+        { lead: 783.99, bass: 261.63 },
+        { lead: 0,      bass: 0 }
+      ];
+
+      function syncBgmLabels() {
+        const hudLbl = document.getElementById("bgm-mode-label");
+        const startLbl = document.getElementById("start-bgm-label");
+        if (hudLbl) hudLbl.textContent = bgmEnabled ? "Musik: ON" : "Musik: OFF";
+        if (startLbl) startLbl.textContent = bgmEnabled ? "Musik Depan: ON" : "Musik Depan: OFF";
+      }
+
+      function startBackgroundMusic() {
+        if (bgmInterval) return;
+        bgmInterval = setInterval(() => {
+          if (!bgmEnabled) return;
+          if (activeHtmlAudio && !activeHtmlAudio.paused) return;
+
+          const stepObj = cuteBgmPattern[bgmStep % cuteBgmPattern.length];
+          bgmStep++;
+
+          const notes = [];
+          if (stepObj.lead > 0) {
+            notes.push({
+              freq: stepObj.lead,
+              start: 0.0,
+              dur: 0.19,
+              type: "triangle",
+              vol: state.started ? 0.032 : 0.048
+            });
+          }
+          if (stepObj.bass > 0) {
+            notes.push({
+              freq: stepObj.bass,
+              start: 0.0,
+              dur: 0.22,
+              type: "sine",
+              vol: state.started ? 0.025 : 0.038
+            });
+          }
+          if (notes.length > 0) {
+            playToneSequence(notes);
+          }
+        }, 310);
+      }
+
+      function unlockFrontPageAudio() {
+        ensureAudioCtx();
+        startBackgroundMusic();
+      }
+      document.addEventListener("pointerdown", unlockFrontPageAudio, { once: true });
+      document.addEventListener("keydown", unlockFrontPageAudio, { once: true });
+
+      document.getElementById("btn-toggle-bgm").addEventListener("click", () => {
+        ensureAudioCtx();
+        bgmEnabled = !bgmEnabled;
+        syncBgmLabels();
+        if (bgmEnabled) startBackgroundMusic();
+      });
+
+      document.getElementById("btn-start-bgm").addEventListener("click", () => {
+        ensureAudioCtx();
+        bgmEnabled = !bgmEnabled;
+        syncBgmLabels();
+        if (bgmEnabled) {
+          startBackgroundMusic();
+          playSfxStartWalk();
+        }
+      });
+
+      // =========================================================================
+      // CUSTOM VOICE PLAYBACK (12 SLOTS)
+      // =========================================================================
+      function stopCustomAudio() {
+        if (activeHtmlAudio) {
+          try {
+            activeHtmlAudio.pause();
+            activeHtmlAudio.currentTime = 0;
+          } catch (e) {}
+          activeHtmlAudio = null;
+        }
+      }
+
+      function playCustomVoice(key, callbacks = {}) {
+        const { onStart = null, onEnd = null, onMissing = null } = callbacks;
+        stopCustomAudio();
+
+        const rawUrl = customAudioURLs[key];
+        if (!rawUrl) {
+          if (onMissing) onMissing();
+          return false;
+        }
+
+        const safeUrl = rawUrl.startsWith("blob:") ? rawUrl : encodeURI(rawUrl);
+        const audio = new Audio(safeUrl);
+        activeHtmlAudio = audio;
+
+        audio.onplay = () => {
+          if (onStart) onStart();
+        };
+        audio.onended = () => {
+          if (activeHtmlAudio === audio) activeHtmlAudio = null;
+          if (onEnd) onEnd();
+        };
+        audio.onerror = () => {
+          if (activeHtmlAudio === audio) activeHtmlAudio = null;
+          if (onMissing) onMissing();
+        };
+
+        audio.play().catch(() => {
+          if (onMissing) onMissing();
+        });
+        return true;
+      }
+
+      function playStationAudio(station) {
+        const slotIndex = station.id + 1;
+        const key = voiceSlots[slotIndex].key;
+
+        const labelEl = document.getElementById("audio-status-label");
+        const waveEl = document.getElementById("audio-wave-icon");
+
+        playCustomVoice(key, {
+          onStart: () => {
+            if (labelEl) labelEl.textContent = "🎙️ Memutar rekaman pertanyaan Pos " + station.id + "...";
+            if (waveEl) waveEl.classList.add("animate-bounce");
+          },
+          onEnd: () => {
+            if (labelEl) labelEl.textContent = "✅ Rekaman selesai diputar. Pilih jawabanmu atau tekan Putar Ulang Soal!";
+            if (waveEl) waveEl.classList.remove("animate-bounce");
+          },
+          onMissing: () => {
+            if (labelEl) {
+              labelEl.textContent = "⚠️ File audio/pos " + station.id + ".aac tidak dapat diputar. Pastikan folder audio/ ikut ter-deploy.";
+            }
+            if (waveEl) waveEl.classList.remove("animate-bounce");
+          }
+        });
+      }
+
+      // =========================================================================
+      // 4. MICROPHONE RECORDER & UPLOAD MANAGER FOR THE 12 SLOTS
+      // =========================================================================
+      let mediaRecorder = null;
+      let recordingStream = null;
+      let recordingChunks = [];
+      let currentlyRecordingKey = null;
+
+      async function toggleMicRecording(key, btnEl, statusEl) {
+        if (mediaRecorder && mediaRecorder.state === "recording") {
+          const prevKey = currentlyRecordingKey;
+          mediaRecorder.stop();
+          if (recordingStream) {
+            recordingStream.getTracks().forEach((t) => t.stop());
+            recordingStream = null;
+          }
+          if (prevKey === key) return;
+        }
+
+        try {
+          stopCustomAudio();
+          recordingStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          recordingChunks = [];
+          currentlyRecordingKey = key;
+
+          mediaRecorder = new MediaRecorder(recordingStream);
+          mediaRecorder.ondataavailable = (e) => {
+            if (e.data && e.data.size > 0) recordingChunks.push(e.data);
+          };
+          mediaRecorder.onstop = async () => {
+            const mimeType = mediaRecorder.mimeType || "audio/webm";
+            const blob = new Blob(recordingChunks, { type: mimeType });
+            currentlyRecordingKey = null;
+            await saveVoiceBlobToDB(key, blob);
+            renderStudioSlots();
+          };
+
+          mediaRecorder.start();
+          if (btnEl) {
+            btnEl.innerHTML = "⏹️ Stop Rekam";
+            btnEl.classList.remove("bg-rose-600");
+            btnEl.classList.add("bg-slate-900", "rec-pulse");
+          }
+          if (statusEl) {
+            statusEl.textContent = "🔴 Sedang merekam... Klik Stop Rekam setelah selesai.";
+            statusEl.className = "text-xs font-extrabold text-rose-600";
+          }
+        } catch (err) {
+          alert("Izin mikrofon tidak tersedia. Silakan gunakan tombol Unggah File Audio untuk memasukkan rekaman Anda.");
+        }
+      }
+
+      function blobToDataURL(blob) {
+        return new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result);
+          reader.readAsDataURL(blob);
+        });
+      }
+
+      async function dataURLToBlob(dataUrl) {
+        const res = await fetch(dataUrl);
+        return await res.blob();
+      }
+
+      document.getElementById("btn-export-audio-pack").addEventListener("click", async () => {
+        const keys = Object.keys(customAudioBlobs);
+        if (keys.length === 0) {
+          alert("Belum ada rekaman suara tambahan di browser untuk diunduh (file folder audio/ sudah permanen di server).");
+          return;
+        }
+        const pack = {};
+        for (const k of keys) {
+          pack[k] = await blobToDataURL(customAudioBlobs[k]);
+        }
+        const jsonBlob = new Blob([JSON.stringify(pack)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(jsonBlob);
+        a.download = "Paket_Suara_Nggarembu.json";
+        a.click();
+      });
+
+      document.getElementById("input-import-audio-pack").addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const pack = JSON.parse(text);
+          const entries = Object.entries(pack);
+          for (const [k, dataUrl] of entries) {
+            if (typeof dataUrl === "string" && dataUrl.startsWith("data:audio")) {
+              const blob = await dataURLToBlob(dataUrl);
+              await saveVoiceBlobToDB(k, blob);
+            }
+          }
+          renderStudioSlots();
+          alert("Berhasil memuat " + entries.length + " rekaman suara!");
+        } catch (err) {
+          alert("File paket suara tidak valid.");
+        }
+        e.target.value = "";
+      });
+
+      // =========================================================================
+      // 5. THREE.JS 3D SCENE SETUP (MERAUKE ADVENTURE TRAIL)
+      // =========================================================================
+      const container = document.getElementById("canvas-container");
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x7dd3fc);
+      scene.fog = new THREE.FogExp2(0xbae6fd, 0.0052);
+
+      const camera = new THREE.PerspectiveCamera(
+        52,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        450
+      );
+      camera.position.set(0, 32, 48);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      const hemiLight = new THREE.HemisphereLight(0xfef9c3, 0x15803d, 0.78);
+      hemiLight.position.set(0, 80, 0);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.05);
+      dirLight.position.set(45, 75, 40);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
+      dirLight.shadow.camera.near = 10;
+      dirLight.shadow.camera.far = 210;
+      const d = 85;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      scene.add(dirLight);
+
+      const groundGeo = new THREE.CylinderGeometry(96, 102, 4, 64);
+      const groundMat = new THREE.MeshStandardMaterial({
+        color: 0x4ade80,
+        roughness: 0.85,
+        metalness: 0.05
+      });
+      const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+      groundMesh.position.y = -2;
+      groundMesh.receiveShadow = true;
+      scene.add(groundMesh);
+
+      const seaGeo = new THREE.CylinderGeometry(210, 210, 2.5, 48);
+      const seaMat = new THREE.MeshStandardMaterial({
+        color: 0x0284c7,
+        roughness: 0.35,
+        metalness: 0.2
+      });
+      const seaMesh = new THREE.Mesh(seaGeo, seaMat);
+      seaMesh.position.y = -2.6;
+      scene.add(seaMesh);
+
+      const riverCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-82, 0.08, -45),
+        new THREE.Vector3(-42, 0.08, -22),
+        new THREE.Vector3(-8, 0.08, 4),
+        new THREE.Vector3(34, 0.08, 28),
+        new THREE.Vector3(82, 0.08, 52)
+      ]);
+      const riverGeo = new THREE.TubeGeometry(riverCurve, 80, 3.6, 8, false);
+      riverGeo.scale(1, 0.08, 1);
+      const riverMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        roughness: 0.2,
+        metalness: 0.15
+      });
+      const riverMesh = new THREE.Mesh(riverGeo, riverMat);
+      riverMesh.position.y = 0.06;
+      scene.add(riverMesh);
+
+      const trailWaypoints = [
+        new THREE.Vector3(-64, 0.15, 46),
+        new THREE.Vector3(-56, 0.15, 24),
+        new THREE.Vector3(-44, 0.15, -2),
+        new THREE.Vector3(-28, 0.15, -28),
+        new THREE.Vector3(-4,  0.15, -42),
+        new THREE.Vector3(22,  0.15, -34),
+        new THREE.Vector3(38,  0.15, -10),
+        new THREE.Vector3(24,  0.15, 16),
+        new THREE.Vector3(-4,  0.15, 28),
+        new THREE.Vector3(18,  0.15, 48),
+        new THREE.Vector3(48,  0.15, 44),
+        new THREE.Vector3(68,  0.15, 22)
+      ];
+
+      const trailCurve = new THREE.CatmullRomCurve3(trailWaypoints);
+
+      const pathGeo = new THREE.TubeGeometry(trailCurve, 220, 1.85, 8, false);
+      pathGeo.scale(1, 0.09, 1);
+      const pathMat = new THREE.MeshStandardMaterial({
+        color: 0xfde68a,
+        roughness: 0.9
+      });
+      const pathMesh = new THREE.Mesh(pathGeo, pathMat);
+      pathMesh.position.y = 0.12;
+      pathMesh.receiveShadow = true;
+      scene.add(pathMesh);
+
+      const bridgeGroup = new THREE.Group();
+      for (let i = -3; i <= 3; i++) {
+        const plank = new THREE.Mesh(
+          new THREE.BoxGeometry(4.4, 0.22, 0.65),
+          new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 })
+        );
+        plank.position.set(0, 0.25, i * 0.85);
+        plank.castShadow = true;
+        plank.receiveShadow = true;
+        bridgeGroup.add(plank);
+      }
+      bridgeGroup.position.set(14, 0.08, 17);
+      bridgeGroup.rotation.y = 0.55;
+      scene.add(bridgeGroup);
+
+      function createTree(x, z, scale = 1, isEnau = false) {
+        const tree = new THREE.Group();
+        const trunkHeight = isEnau ? 6.2 : 3.4;
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.32 * scale, 0.52 * scale, trunkHeight * scale, 8),
+          new THREE.MeshStandardMaterial({ color: isEnau ? 0x57534e : 0x78350f, roughness: 0.9 })
+        );
+        trunk.position.y = (trunkHeight * scale) / 2;
+        trunk.castShadow = true;
+        tree.add(trunk);
+
+        const foliageColor = isEnau ? 0x15803d : 0x22c55e;
+        const layers = isEnau ? 4 : 3;
+        for (let i = 0; i < layers; i++) {
+          const cone = new THREE.Mesh(
+            new THREE.ConeGeometry((2.3 - i * 0.42) * scale, 2.3 * scale, 8),
+            new THREE.MeshStandardMaterial({ color: foliageColor, roughness: 0.8 })
+          );
+          cone.position.y = (trunkHeight - 0.5 + i * 1.15) * scale;
+          cone.castShadow = true;
+          tree.add(cone);
+        }
+        tree.position.set(x, 0, z);
+        scene.add(tree);
+        return tree;
+      }
+
+      function createHut(x, z, scale = 1, roofColor = 0xd97706) {
+        const hut = new THREE.Group();
+        const wall = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.1 * scale, 2.2 * scale, 2.2 * scale, 12),
+          new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.85 })
+        );
+        wall.position.y = 1.1 * scale;
+        wall.castShadow = true;
+        hut.add(wall);
+
+        const roof = new THREE.Mesh(
+          new THREE.ConeGeometry(2.9 * scale, 2.3 * scale, 12),
+          new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.9 })
+        );
+        roof.position.y = 3.1 * scale;
+        roof.castShadow = true;
+        hut.add(roof);
+
+        hut.position.set(x, 0, z);
+        scene.add(hut);
+        return hut;
+      }
+
+      createHut(-67, 49, 1.15, 0xb45309);
+      createTree(-4, -47, 1.55, true);
+      createTree(42, -13, 1.45, true);
+      createHut(71, 20, 1.25, 0x059669);
+      createHut(73, 27, 1.05, 0xd97706);
+      createHut(65, 16, 1.05, 0x0284c7);
+
+      const decoCoords = [
+        [-75, 34], [-72, 10], [-64, -18], [-48, -42], [-24, -56],
+        [8, -58], [38, -52], [58, -32], [64, -4], [52, 24],
+        [-34, 46], [-16, 54], [6, 62], [36, 62], [-22, 12],
+        [6, -12], [18, -22], [-44, 22], [56, 56], [-62, 62]
+      ];
+      decoCoords.forEach(([tx, tz], i) => {
+        createTree(tx, tz, 0.9 + (i % 3) * 0.22, i % 5 === 0);
+      });
+
+      const clouds = [];
+      for (let c = 0; c < 8; c++) {
+        const cloudGroup = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+        for (let b = 0; b < 3; b++) {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(2.4 - b * 0.4, 12, 12), mat);
+          puff.position.set(b * 2.1 - 2.1, (b % 2) * 0.6, 0);
+          cloudGroup.add(puff);
+        }
+        cloudGroup.position.set(-70 + c * 22, 26 + (c % 3) * 4, -45 + (c % 4) * 24);
+        scene.add(cloudGroup);
+        clouds.push(cloudGroup);
+      }
+
+      const stationTValues = [
+        0.09, 0.18, 0.27, 0.36, 0.45,
+        0.54, 0.63, 0.72, 0.81, 0.90
+      ];
+      const finishT = 0.99;
+      const stationMeshes = [];
+
+      function createNumberSprite(num, completed = false) {
+        const canvas = document.createElement("canvas");
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext("2d");
+
+        ctx.fillStyle = completed ? "#10b981" : "#f59e0b";
+        ctx.beginPath();
+        ctx.arc(64, 64, 56, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 54px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(completed ? "✓" : String(num), 64, 68);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        const mat = new THREE.SpriteMaterial({ map: tex });
+        const sprite = new THREE.Sprite(mat);
+        sprite.scale.set(3.2, 3.2, 1);
+        return sprite;
+      }
+
+      stationTValues.forEach((tVal, i) => {
+        const pos = trailCurve.getPointAt(tVal);
+        const group = new THREE.Group();
+
+        const base = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.7, 2.0, 0.5, 20),
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 })
+        );
+        base.position.y = 0.25;
+        base.receiveShadow = true;
+        group.add(base);
+
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(1.85, 0.14, 10, 28),
+          new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xd97706, emissiveIntensity: 0.35 })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 0.52;
+        group.add(ring);
+
+        const badge = createNumberSprite(i + 1, false);
+        badge.position.set(0, 3.3, 0);
+        group.add(badge);
+
+        group.position.set(pos.x, 0.05, pos.z);
+        scene.add(group);
+        stationMeshes.push({ group, base, ring, badge });
+      });
+
+      // =========================================================================
+      // 6. 3D NGGAREMBU CHARACTER MODEL
+      // =========================================================================
+      const nggarembu = new THREE.Group();
+
+      const furBrown = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.75 });
+      const furLight = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.75 });
+      const darkNose = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4 });
+      const scarfRed = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.6 });
+      const bagBlue = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.65 });
+
+      const bodyMesh = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.15, 2.1), furBrown);
+      bodyMesh.position.y = 1.25;
+      bodyMesh.castShadow = true;
+      nggarembu.add(bodyMesh);
+
+      const backpack = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 0.9), bagBlue);
+      backpack.position.set(0, 1.95, -0.2);
+      backpack.castShadow = true;
+      nggarembu.add(backpack);
+
+      const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.2, 10, 20), scarfRed);
+      scarf.position.set(0, 1.65, 0.88);
+      scarf.rotation.x = 0.35;
+      nggarembu.add(scarf);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 2.05, 1.15);
+
+      const headBox = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.15, 1.2), furBrown);
+      headBox.castShadow = true;
+      headGroup.add(headBox);
+
+      const snout = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.55, 0.65), furLight);
+      snout.position.set(0, -0.18, 0.72);
+      headGroup.add(snout);
+
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), darkNose);
+      nose.position.set(0, -0.05, 1.05);
+      headGroup.add(nose);
+
+      const eyeGeo = new THREE.SphereGeometry(0.13, 10, 10);
+      const eyeL = new THREE.Mesh(eyeGeo, darkNose);
+      eyeL.position.set(0.32, 0.2, 0.6);
+      const eyeR = new THREE.Mesh(eyeGeo, darkNose);
+      eyeR.position.set(-0.32, 0.2, 0.6);
+      headGroup.add(eyeL, eyeR);
+
+      const earGeo = new THREE.BoxGeometry(0.26, 0.75, 0.45);
+      const earL = new THREE.Mesh(earGeo, furLight);
+      earL.position.set(0.72, 0.05, -0.05);
+      earL.rotation.z = -0.22;
+      const earR = new THREE.Mesh(earGeo, furLight);
+      earR.position.set(-0.72, 0.05, -0.05);
+      earR.rotation.z = 0.22;
+      headGroup.add(earL, earR);
+
+      nggarembu.add(headGroup);
+
+      const legGeo = new THREE.BoxGeometry(0.34, 0.85, 0.34);
+      const legFL = new THREE.Mesh(legGeo, furLight);
+      legFL.position.set(0.42, 0.45, 0.7);
+      const legFR = new THREE.Mesh(legGeo, furLight);
+      legFR.position.set(-0.42, 0.45, 0.7);
+      const legBL = new THREE.Mesh(legGeo, furLight);
+      legBL.position.set(0.42, 0.45, -0.7);
+      const legBR = new THREE.Mesh(legGeo, furLight);
+      legBR.position.set(-0.42, 0.45, -0.7);
+      [legFL, legFR, legBL, legBR].forEach((l) => {
+        l.castShadow = true;
+        nggarembu.add(l);
+      });
+
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(0, 1.55, -1.05);
+      const tailMesh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.85), furLight);
+      tailMesh.position.set(0, 0.25, -0.35);
+      tailMesh.rotation.x = 0.6;
+      tailPivot.add(tailMesh);
+      nggarembu.add(tailPivot);
+
+      const startPos = trailCurve.getPointAt(0);
+      const startTangent = trailCurve.getTangentAt(0);
+      nggarembu.position.set(startPos.x, 0.15, startPos.z);
+      nggarembu.lookAt(startPos.x + startTangent.x, 0.15, startPos.z + startTangent.z);
+      scene.add(nggarembu);
+
+      const confettiParticles = [];
+      function spawnConfettiBurst(origin) {
+        const colors = [0xf59e0b, 0x10b981, 0x3b82f6, 0xef4444, 0xec4899];
+        for (let i = 0; i < 32; i++) {
+          const p = new THREE.Mesh(
+            new THREE.BoxGeometry(0.28, 0.28, 0.08),
+            new THREE.MeshBasicMaterial({ color: colors[i % colors.length] })
+          );
+          p.position.copy(origin);
+          p.position.y += 2.2;
+          p.userData.vel = new THREE.Vector3(
+            (Math.random() - 0.5) * 0.35,
+            0.22 + Math.random() * 0.25,
+            (Math.random() - 0.5) * 0.35
+          );
+          p.userData.life = 1.0;
+          scene.add(p);
+          confettiParticles.push(p);
+        }
+      }
+
+      // =========================================================================
+      // 7. CAMERA ORBIT / DRAG CONTROLS
+      // =========================================================================
+      let camYaw = 0.15;
+      let camPitch = 0.62;
+      let camDist = 26;
+      let isDragging = false;
+      let prevPointer = { x: 0, y: 0 };
+
+      renderer.domElement.addEventListener("pointerdown", (e) => {
+        isDragging = true;
+        prevPointer = { x: e.clientX, y: e.clientY };
+      });
+      window.addEventListener("pointerup", () => {
+        isDragging = false;
+      });
+      window.addEventListener("pointermove", (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevPointer.x;
+        const dy = e.clientY - prevPointer.y;
+        prevPointer = { x: e.clientX, y: e.clientY };
+        camYaw -= dx * 0.0065;
+        camPitch = Math.max(0.25, Math.min(1.35, camPitch + dy * 0.0055));
+      });
+      renderer.domElement.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          camDist = Math.max(14, Math.min(68, camDist + e.deltaY * 0.025));
+        },
+        { passive: false }
+      );
+
+      // =========================================================================
+      // 8. UI & GAMEPLAY LOGIC
+      // =========================================================================
+      const startScreen = document.getElementById("start-screen");
+      const hudTop = document.getElementById("hud-top");
+      const hudBottom = document.getElementById("hud-bottom");
+      const questionModal = document.getElementById("question-modal");
+      const storyModal = document.getElementById("story-modal");
+      const teacherModal = document.getElementById("teacher-modal");
+      const resultScreen = document.getElementById("result-screen");
+
+      function updateHUD() {
+        const doneCount = state.completedStations.filter(Boolean).length;
+        document.getElementById("hud-progress").textContent = doneCount + " / 10";
+        document.getElementById("hud-score").textContent = state.score;
+      }
+
+      function setStatusPill(text, active = true) {
+        document.getElementById("hud-status-text").textContent = text;
+        const dot = document.getElementById("status-dot");
+        dot.className = active
+          ? "w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"
+          : "w-2.5 h-2.5 rounded-full bg-amber-400";
+      }
+
+      document.getElementById("btn-enter-world").addEventListener("click", () => {
+        const pName = document.getElementById("input-player-name").value.trim();
+        const gName = document.getElementById("input-group-name").value.trim();
+        const errEl = document.getElementById("start-error-msg");
+
+        if (!pName || !gName) {
+          errEl.classList.remove("hidden");
+          return;
+        }
+        errEl.classList.add("hidden");
+        ensureAudioCtx();
+
+        state.playerName = pName;
+        state.groupName = gName;
+        state.started = true;
+
+        document.getElementById("hud-player-name").textContent = pName;
+        document.getElementById("hud-group-name").textContent = "Kelompok: " + gName;
+
+        startScreen.classList.add("hidden");
+        hudTop.classList.remove("hidden");
+        hudBottom.classList.remove("hidden");
+        updateHUD();
+
+        startBackgroundMusic();
+        playSfxStartWalk();
+        playCustomVoice("slot_2_intro");
+      });
+
+      document.getElementById("btn-start-journey").addEventListener("click", () => {
+        if (state.isMoving || state.atStationModal || state.finished) return;
+        ensureAudioCtx();
+        hudBottom.classList.add("hidden");
+
+        if (state.currentStationIndex < 10) {
+          state.targetProgress = stationTValues[state.currentStationIndex];
+          state.isMoving = true;
+          const stNum = state.currentStationIndex + 1;
+          setStatusPill("Nggarembu sedang berjalan menuju Pos " + stNum + "...", true);
+
+          if (stNum === 4 || stNum === 6) {
+            playSfxEnauSparkle();
+          } else {
+            playSfxStartWalk();
+          }
+        } else {
+          state.targetProgress = finishT;
+          state.isMoving = true;
+          setStatusPill("Nggarembu berjalan menuju Kampung Persatuan Merauke!", true);
+          playSfxStartWalk();
+        }
+      });
+
+      function openStationModal(stationIdx) {
+        const st = stationsData[stationIdx];
+        state.atStationModal = true;
+        playChimeArrival();
+
+        document.getElementById("q-badge-num").textContent = "POS " + st.id + " / 10";
+        document.getElementById("q-tp-tag").textContent = st.tp;
+        document.getElementById("q-station-title").textContent = st.title;
+
+        const feedbackBox = document.getElementById("feedback-box");
+        feedbackBox.classList.add("hidden");
+
+        const optsContainer = document.getElementById("options-container");
+        optsContainer.innerHTML = "";
+        const letters = ["A", "B", "C", "D"];
+
+        st.options.forEach((optText, idx) => {
+          const btn = document.createElement("button");
+          btn.className =
+            "btn-3d w-full text-left p-3.5 sm:p-4 rounded-2xl bg-white hover:bg-amber-50 border-2 border-amber-300 flex items-center gap-3 cursor-pointer transition-colors";
+          btn.innerHTML =
+            '<span class="w-9 h-9 shrink-0 rounded-xl bg-amber-500 text-white font-display font-bold flex items-center justify-center text-base">' +
+            letters[idx] +
+            "</span>" +
+            '<span class="font-bold text-slate-800 text-xs sm:text-sm leading-snug">' +
+            optText +
+            "</span>";
+
+          btn.addEventListener("click", () => handleAnswerSelection(stationIdx, idx, btn));
+          optsContainer.appendChild(btn);
+        });
+
+        questionModal.classList.remove("hidden");
+        setStatusPill("Tiba di " + st.title + " • Simak pertanyaan audio!", false);
+        playStationAudio(st);
+      }
+
+      function handleAnswerSelection(stationIdx, chosenIdx, clickedBtn) {
+        const st = stationsData[stationIdx];
+        const feedbackBox = document.getElementById("feedback-box");
+        const feedbackTitle = document.getElementById("feedback-title");
+        const feedbackMsg = document.getElementById("feedback-message");
+        const letters = ["A", "B", "C", "D"];
+
+        state.stationAttemptsLog[stationIdx].push(letters[chosenIdx]);
+
+        if (chosenIdx === st.correct) {
+          playChimeSuccess();
+          const earnedPoints = state.stationHasMistake[stationIdx] ? 0 : 10;
+          state.score += earnedPoints;
+          if (!state.stationHasMistake[stationIdx]) {
+            state.correctCount += 1;
+          }
+          state.completedStations[stationIdx] = true;
+          state.jumpTimer = 1.6;
+          updateHUD();
+
+          const stObj = stationMeshes[stationIdx];
+          if (stObj) {
+            stObj.base.material.color.setHex(0x10b981);
+            stObj.ring.material.color.setHex(0x6ee7b7);
+            stObj.ring.material.emissive.setHex(0x059669);
+            stObj.group.remove(stObj.badge);
+            const doneBadge = createNumberSprite(stationIdx + 1, true);
+            doneBadge.position.set(0, 3.3, 0);
+            stObj.badge = doneBadge;
+            stObj.group.add(doneBadge);
+            spawnConfettiBurst(stObj.group.position);
+          }
+
+          clickedBtn.classList.remove("bg-white", "border-amber-300");
+          clickedBtn.classList.add("bg-emerald-100", "border-emerald-500");
+
+          const allBtns = document.querySelectorAll("#options-container button");
+          allBtns.forEach((b) => (b.disabled = true));
+
+          if (earnedPoints === 10) {
+            feedbackBox.className =
+              "mt-4 p-4 rounded-2xl border-2 text-sm sm:text-base font-bold bg-emerald-100 border-emerald-500 text-emerald-950";
+            feedbackTitle.textContent = "🎉 Hebat! Jawabanmu benar pada percobaan pertama!";
+            feedbackMsg.textContent =
+              "Nggarembu mendapat +10 poin dan bersiap melanjutkan perjalanan.";
+          } else {
+            feedbackBox.className =
+              "mt-4 p-4 rounded-2xl border-2 text-sm sm:text-base font-bold bg-amber-100 border-amber-500 text-amber-950";
+            feedbackTitle.textContent = "✅ Jawabanmu sudah benar!";
+            feedbackMsg.textContent =
+              "Karena sebelumnya sempat salah menjawab, poin untuk pos ini berkurang 10 (0 poin). Nggarembu melanjutkan perjalanan.";
+          }
+
+          setTimeout(() => {
+            stopCustomAudio();
+            questionModal.classList.add("hidden");
+            state.atStationModal = false;
+            state.currentStationIndex += 1;
+
+            if (state.currentStationIndex < 10) {
+              state.targetProgress = stationTValues[state.currentStationIndex];
+              state.isMoving = true;
+              const nextNum = state.currentStationIndex + 1;
+              if (nextNum === 4 || nextNum === 6) playSfxEnauSparkle();
+              setStatusPill(
+                "Nggarembu melanjutkan perjalanan ke Pos " + nextNum + "...",
+                true
+              );
+            } else {
+              state.targetProgress = finishT;
+              state.isMoving = true;
+              setStatusPill("Menuju Kampung Persatuan Merauke!", true);
+            }
+          }, 2200);
+        } else {
+          playChimeWrong();
+          state.stationHasMistake[stationIdx] = true;
+          state.wrongAttempts += 1;
+          state.shakeTimer = 1.0;
+
+          clickedBtn.disabled = true;
+          clickedBtn.classList.remove("bg-white", "border-amber-300", "hover:bg-amber-50");
+          clickedBtn.classList.add("bg-rose-100", "border-rose-400", "opacity-75");
+
+          feedbackBox.className =
+            "mt-4 p-4 rounded-2xl border-2 text-sm sm:text-base font-bold bg-rose-100 border-rose-400 text-rose-950";
+          feedbackTitle.textContent = "❌ Jawaban belum tepat! (-10 poin untuk soal ini)";
+          feedbackMsg.textContent = "Silakan pilih jawaban lain untuk melanjutkan perjalanan.";
+        }
+      }
+
+      document.getElementById("btn-replay-audio").addEventListener("click", () => {
+        if (state.currentStationIndex < 10) {
+          playStationAudio(stationsData[state.currentStationIndex]);
+        }
+      });
+
+      function openStoryModal() {
+        storyModal.classList.remove("hidden");
+      }
+      document.getElementById("btn-open-story").addEventListener("click", openStoryModal);
+      document.getElementById("btn-start-story-preview").addEventListener("click", openStoryModal);
+      document.getElementById("btn-close-story").addEventListener("click", () => {
+        stopCustomAudio();
+        storyModal.classList.add("hidden");
+      });
+      document.getElementById("btn-read-story").addEventListener("click", () => {
+        ensureAudioCtx();
+        const stStatus = document.getElementById("story-audio-status");
+        const wave = document.getElementById("story-wave-icon");
+
+        playCustomVoice("slot_1_story", {
+          onStart: () => {
+            if (stStatus) stStatus.textContent = "🔊 Memutar rekaman cerita rakyat Tersebarnya Suku-Suku di Merauke...";
+            if (wave) wave.classList.add("animate-bounce");
+          },
+          onEnd: () => {
+            if (stStatus) stStatus.textContent = "✅ Pemutaran cerita selesai! Tekan Putar Audio Cerita jika ingin menyimak ulang.";
+            if (wave) wave.classList.remove("animate-bounce");
+          },
+          onMissing: () => {
+            if (stStatus) {
+              stStatus.innerHTML =
+                "⚠️ <strong>File audio/cerita nggarembu full.aac belum terbaca!</strong> Pastikan folder <code>audio/</code> ikut di-upload saat deploy.";
+            }
+            if (wave) wave.classList.remove("animate-bounce");
+          }
+        });
+      });
+      document.getElementById("btn-stop-story").addEventListener("click", () => {
+        stopCustomAudio();
+        const stStatus = document.getElementById("story-audio-status");
+        const wave = document.getElementById("story-wave-icon");
+        if (stStatus) stStatus.textContent = "⏹️ Suara dihentikan. Tekan Putar Audio Cerita untuk mendengarkan kembali.";
+        if (wave) wave.classList.remove("animate-bounce");
+      });
+
+      // =========================================================================
+      // 9. STUDIO 12-SLOT VOICE UPLOAD & RECORDING MODAL
+      // =========================================================================
+      function renderStudioSlots() {
+        const containerEl = document.getElementById("studio-slots-list");
+        containerEl.innerHTML = "";
+
+        voiceSlots.forEach((slot) => {
+          const url = customAudioURLs[slot.key];
+          const hasAudio = Boolean(url);
+          const isOverride = Boolean(customAudioBlobs[slot.key]);
+
+          const card = document.createElement("div");
+          card.className =
+            "p-3.5 rounded-2xl border-2 " +
+            (hasAudio ? "bg-emerald-50/90 border-emerald-400" : "bg-white border-amber-300") +
+            " space-y-2";
+
+          const headerRow = document.createElement("div");
+          headerRow.className = "flex flex-wrap items-center justify-between gap-2";
+          headerRow.innerHTML =
+            '<div class="font-display font-bold text-sm text-amber-950">' +
+            slot.label +
+            "</div>" +
+            '<span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ' +
+            (hasAudio
+              ? "bg-emerald-500 text-white"
+              : "bg-amber-200 text-amber-900") +
+            '">' +
+            (isOverride ? "✓ Audio Kustom Lokal" : "✓ Terhubung Folder audio/") +
+            "</span>";
+          card.appendChild(headerRow);
+
+          const guideEl = document.createElement("div");
+          guideEl.className = "text-xs font-semibold text-slate-600";
+          guideEl.textContent = slot.guide;
+          card.appendChild(guideEl);
+
+          const statusEl = document.createElement("div");
+          statusEl.className = "text-xs font-bold text-slate-500";
+          statusEl.textContent = isOverride
+            ? "Menggunakan rekaman pengganti sementara di browser ini."
+            : "Siap memutar file permanen: " + url;
+          card.appendChild(statusEl);
+
+          const btnRow = document.createElement("div");
+          btnRow.className = "flex flex-wrap items-center gap-2 pt-1";
+
+          const uploadLabel = document.createElement("label");
+          uploadLabel.className =
+            "btn-3d bg-sky-600 hover:bg-sky-700 text-white font-display font-bold text-xs px-3.5 py-2 rounded-xl cursor-pointer";
+          uploadLabel.innerHTML = "📁 Ganti Sementara";
+          const fileInp = document.createElement("input");
+          fileInp.type = "file";
+          fileInp.accept = "audio/*";
+          fileInp.className = "hidden";
+          fileInp.addEventListener("change", async (e) => {
+            const f = e.target.files && e.target.files[0];
+            if (f) {
+              await saveVoiceBlobToDB(slot.key, f);
+              renderStudioSlots();
+            }
+          });
+          uploadLabel.appendChild(fileInp);
+          btnRow.appendChild(uploadLabel);
+
+          const recBtn = document.createElement("button");
+          recBtn.className =
+            "btn-3d bg-rose-600 hover:bg-rose-700 text-white font-display font-bold text-xs px-3.5 py-2 rounded-xl cursor-pointer";
+          recBtn.innerHTML = "🎙️ Rekam Mikrofon";
+          recBtn.addEventListener("click", () => toggleMicRecording(slot.key, recBtn, statusEl));
+          btnRow.appendChild(recBtn);
+
+          if (hasAudio) {
+            const playBtn = document.createElement("button");
+            playBtn.className =
+              "btn-3d bg-emerald-600 hover:bg-emerald-700 text-white font-display font-bold text-xs px-3.5 py-2 rounded-xl cursor-pointer";
+            playBtn.innerHTML = "▶️ Tes Putar";
+            playBtn.addEventListener("click", () => {
+              playCustomVoice(slot.key, {
+                onStart: () => (statusEl.textContent = "🔊 Memutar rekaman..."),
+                onEnd: () => (statusEl.textContent = "✅ Selesai diputar."),
+                onMissing: () => (statusEl.textContent = "⚠️ File " + url + " tidak ditemukan di server.")
+              });
+            });
+            btnRow.appendChild(playBtn);
+          }
+
+          if (isOverride) {
+            const delBtn = document.createElement("button");
+            delBtn.className =
+              "btn-3d bg-slate-200 hover:bg-slate-300 text-slate-800 font-display font-bold text-xs px-3 py-2 rounded-xl cursor-pointer";
+            delBtn.innerHTML = "↩️ Reset ke Bawaan";
+            delBtn.addEventListener("click", async () => {
+              await deleteVoiceBlobFromDB(slot.key);
+              renderStudioSlots();
+            });
+            btnRow.appendChild(delBtn);
+          }
+
+          card.appendChild(btnRow);
+          containerEl.appendChild(card);
+        });
+      }
+
+      function openStudioModal() {
+        updateRecordedCountBadge();
+        renderStudioSlots();
+        teacherModal.classList.remove("hidden");
+      }
+
+      document.getElementById("btn-open-teacher").addEventListener("click", openStudioModal);
+      document.getElementById("btn-start-studio").addEventListener("click", openStudioModal);
+
+      function closeStudioModal() {
+        stopCustomAudio();
+        if (mediaRecorder && mediaRecorder.state === "recording") {
+          mediaRecorder.stop();
+        }
+        teacherModal.classList.add("hidden");
+      }
+
+      document.getElementById("btn-close-teacher").addEventListener("click", closeStudioModal);
+      document.getElementById("btn-done-studio").addEventListener("click", closeStudioModal);
+
+      document.getElementById("btn-toggle-cam").addEventListener("click", () => {
+        state.cameraMode = state.cameraMode === "follow" ? "overview" : "follow";
+        document.getElementById("cam-mode-label").textContent =
+          state.cameraMode === "follow" ? "Kamera: Ikuti" : "Kamera: Peta Atas";
+      });
+
+      // =========================================================================
+      // 10. TEACHER PIN LOCK & MULTI-STUDENT RESULTS DASHBOARD
+      // =========================================================================
+      const pinModal = document.getElementById("teacher-pin-modal");
+      const pinInput = document.getElementById("input-teacher-pin");
+      const pinErrText = document.getElementById("pin-error-text");
+      const dashboardModal = document.getElementById("teacher-dashboard-modal");
+
+      function promptTeacherPIN() {
+        pinInput.value = "";
+        pinErrText.classList.add("hidden");
+        pinModal.classList.remove("hidden");
+        setTimeout(() => pinInput.focus(), 60);
+      }
+
+      document.getElementById("btn-open-dashboard-start").addEventListener("click", promptTeacherPIN);
+      document.getElementById("btn-open-dashboard-end").addEventListener("click", promptTeacherPIN);
+
+      document.getElementById("btn-cancel-pin").addEventListener("click", () => {
+        pinModal.classList.add("hidden");
+      });
+
+      async function verifyAndOpenDashboard() {
+        if (pinInput.value.trim() === getTeacherPIN()) {
+          pinModal.classList.add("hidden");
+          renderTeacherDashboard();
+          dashboardModal.classList.remove("hidden");
+          await syncResultsFromCloud();
+          renderTeacherDashboard(document.getElementById("dash-search-input").value);
+        } else {
+          pinErrText.classList.remove("hidden");
+          pinInput.value = "";
+          pinInput.focus();
+        }
+      }
+
+      document.getElementById("btn-submit-pin").addEventListener("click", verifyAndOpenDashboard);
+      pinInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") verifyAndOpenDashboard();
+      });
+
+      document.getElementById("btn-close-dashboard").addEventListener("click", () => {
+        dashboardModal.classList.add("hidden");
+      });
+
+      document.getElementById("btn-refresh-cloud").addEventListener("click", async () => {
+        const btn = document.getElementById("btn-refresh-cloud");
+        btn.textContent = "⏳ Memuat...";
+        await syncResultsFromCloud();
+        renderTeacherDashboard(document.getElementById("dash-search-input").value);
+        btn.textContent = "🔄 Muat Ulang Cloud";
+      });
+
+      document.getElementById("btn-save-new-pin").addEventListener("click", () => {
+        const val = document.getElementById("input-new-pin").value.trim();
+        if (val.length < 4) {
+          alert("PIN baru minimal 4 angka/karakter.");
+          return;
+        }
+        setTeacherPIN(val);
+        document.getElementById("input-new-pin").value = "";
+        const msg = document.getElementById("pin-changed-msg");
+        msg.classList.remove("hidden");
+        setTimeout(() => msg.classList.add("hidden"), 2500);
+      });
+
+      function renderTeacherDashboard(filterText = "") {
+        const allRecords = loadAllStudentResults();
+        const query = filterText.toLowerCase().trim();
+        const filtered = query
+          ? allRecords.filter(
+              (r) =>
+                r.playerName.toLowerCase().includes(query) ||
+                r.groupName.toLowerCase().includes(query)
+            )
+          : allRecords;
+
+        document.getElementById("dash-total-students").textContent = allRecords.length;
+        if (allRecords.length > 0) {
+          const sum = allRecords.reduce((acc, r) => acc + r.score, 0);
+          const max = Math.max(...allRecords.map((r) => r.score));
+          document.getElementById("dash-avg-score").textContent = Math.round(sum / allRecords.length);
+          document.getElementById("dash-max-score").textContent = max;
+        } else {
+          document.getElementById("dash-avg-score").textContent = "0";
+          document.getElementById("dash-max-score").textContent = "0";
+        }
+
+        const tbody = document.getElementById("dash-table-body");
+        tbody.innerHTML = "";
+
+        if (filtered.length === 0) {
+          const tr = document.createElement("tr");
+          tr.innerHTML =
+            '<td colspan="8" class="p-6 text-center text-slate-500 font-bold">Belum ada data hasil pekerjaan murid yang tersimpan.</td>';
+          tbody.appendChild(tr);
+          return;
+        }
+
+        filtered.forEach((rec, idx) => {
+          const tr = document.createElement("tr");
+          tr.className = "hover:bg-amber-50/70";
+
+          const detailBadges = (rec.stationDetails || [])
+            .map((d, sIdx) => {
+              const isFirstTry = d.attempts && d.attempts.length === 1;
+              const badgeColor = isFirstTry
+                ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                : "bg-rose-100 text-rose-900 border-rose-300";
+              return (
+                '<span class="inline-block px-1.5 py-0.5 mr-1 mb-1 rounded border text-[10px] font-extrabold ' +
+                badgeColor +
+                '">P' +
+                (sIdx + 1) +
+                ":" +
+                (d.attempts ? d.attempts.join("→") : "-") +
+                "</span>"
+              );
+            })
+            .join("");
+
+          tr.innerHTML =
+            '<td class="p-2.5 font-bold text-slate-500">' +
+            (idx + 1) +
+            "</td>" +
+            '<td class="p-2.5 font-extrabold text-slate-900">' +
+            rec.playerName +
+            "</td>" +
+            '<td class="p-2.5 font-bold text-emerald-800">' +
+            rec.groupName +
+            "</td>" +
+            '<td class="p-2.5 text-center"><span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-display font-bold">' +
+            rec.score +
+            "</span></td>" +
+            '<td class="p-2.5 text-center font-extrabold text-emerald-700">' +
+            rec.correctCount +
+            "</td>" +
+            '<td class="p-2.5 text-center font-extrabold text-rose-600">' +
+            rec.wrongAttempts +
+            "</td>" +
+            '<td class="p-2.5 max-w-xs">' +
+            detailBadges +
+            "</td>" +
+            '<td class="p-2.5 text-[11px] text-slate-500 whitespace-nowrap">' +
+            rec.completedAt +
+            "</td>";
+
+          tbody.appendChild(tr);
+        });
+      }
+
+      document.getElementById("dash-search-input").addEventListener("input", (e) => {
+        renderTeacherDashboard(e.target.value);
+      });
+
+      document.getElementById("btn-export-csv").addEventListener("click", () => {
+        const records = loadAllStudentResults();
+        if (records.length === 0) {
+          alert("Belum ada data murid untuk diekspor.");
+          return;
+        }
+        const headers = [
+          "No",
+          "Nama Murid",
+          "Kelompok",
+          "Skor Akhir",
+          "Benar Langsung (+10)",
+          "Total Salah",
+          "Pos 1",
+          "Pos 2",
+          "Pos 3",
+          "Pos 4",
+          "Pos 5",
+          "Pos 6",
+          "Pos 7",
+          "Pos 8",
+          "Pos 9",
+          "Pos 10",
+          "Waktu Selesai"
+        ];
+        const rows = records.map((r, i) => {
+          const posCols = Array.from({ length: 10 }, (_, idx) => {
+            const d = r.stationDetails && r.stationDetails[idx];
+            return d && d.attempts ? d.attempts.join(" -> ") : "-";
+          });
+          return [
+            i + 1,
+            '"' + r.playerName.replace(/"/g, '""') + '"',
+            '"' + r.groupName.replace(/"/g, '""') + '"',
+            r.score,
+            r.correctCount,
+            r.wrongAttempts,
+            ...posCols.map((c) => '"' + c + '"'),
+            '"' + r.completedAt + '"'
+          ].join(",");
+        });
+
+        const csvContent = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+        const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "Rekap_Hasil_Murid_Nggarembu.csv";
+        a.click();
+      });
+
+      document.getElementById("btn-clear-results").addEventListener("click", () => {
+        if (confirm("Yakin ingin menghapus seluruh rekap hasil jawaban murid? Tindakan ini tidak dapat dibatalkan.")) {
+          localStorage.removeItem(RESULTS_STORAGE_KEY);
+          renderTeacherDashboard();
+        }
+      });
+
+      // =========================================================================
+      // 11. FINAL RESULT & RESTART FOR NEXT STUDENT
+      // =========================================================================
+      function showFinalResults() {
+        state.finished = true;
+        playSfxVictoryFinale();
+        spawnConfettiBurst(nggarembu.position);
+        setStatusPill("Petualangan Selesai! Selamat datang di Merauke!", false);
+
+        const nowStr = new Date().toLocaleString("id-ID", {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit"
+        });
+        saveStudentResultRecord({
+          playerName: state.playerName,
+          groupName: state.groupName,
+          score: state.score,
+          correctCount: state.correctCount,
+          wrongAttempts: state.wrongAttempts,
+          stationDetails: state.stationAttemptsLog.map((arr, idx) => ({
+            pos: idx + 1,
+            attempts: [...arr]
+          })),
+          completedAt: nowStr
+        });
+
+        document.getElementById("res-player-name").textContent = state.playerName;
+        document.getElementById("res-group-name").textContent = state.groupName;
+        document.getElementById("res-correct").textContent = state.correctCount;
+        document.getElementById("res-wrong").textContent = state.wrongAttempts;
+        document.getElementById("res-score").textContent = state.score;
+
+        let msg =
+          "Luar biasa, " +
+          state.playerName +
+          "! Kamu menyimak cerita dengan sangat teliti dan berhasil membantu Nggarembu menelusuri jejak persatuan suku-suku di Merauke!";
+        if (state.score < 70) {
+          msg =
+            "Hebat, " +
+            state.playerName +
+            "! Kamu berhasil menyelesaikan seluruh 10 pos petualangan di Merauke. Terus berlatih menyimak dengan lebih teliti ya!";
+        }
+        document.getElementById("res-appreciation").textContent = msg;
+
+        resultScreen.classList.remove("hidden");
+      }
+
+      document.getElementById("btn-submit-cloud-manual").addEventListener("click", async () => {
+        if (lastCompletedRecord) {
+          await sendRecordToCloud(lastCompletedRecord);
+        }
+      });
+
+      document.getElementById("btn-restart-game").addEventListener("click", () => {
+        stopCustomAudio();
+        state.currentStationIndex = 0;
+        state.completedStations = new Array(10).fill(false);
+        state.stationAttemptsLog = Array.from({ length: 10 }, () => []);
+        state.stationHasMistake = new Array(10).fill(false);
+        state.score = 0;
+        state.correctCount = 0;
+        state.wrongAttempts = 0;
+        state.isMoving = false;
+        state.atStationModal = false;
+        state.finished = false;
+        state.started = false;
+        state.curveProgress = 0.0;
+        state.targetProgress = 0.0;
+
+        const p0 = trailCurve.getPointAt(0);
+        const t0 = trailCurve.getTangentAt(0);
+        nggarembu.position.set(p0.x, 0.15, p0.z);
+        nggarembu.lookAt(p0.x + t0.x, 0.15, p0.z + t0.z);
+
+        stationMeshes.forEach((stObj, i) => {
+          stObj.base.material.color.setHex(0xf59e0b);
+          stObj.ring.material.color.setHex(0xfef08a);
+          stObj.ring.material.emissive.setHex(0xd97706);
+          stObj.group.remove(stObj.badge);
+          const freshBadge = createNumberSprite(i + 1, false);
+          freshBadge.position.set(0, 3.3, 0);
+          stObj.badge = freshBadge;
+          stObj.group.add(freshBadge);
+        });
+
+        document.getElementById("input-player-name").value = "";
+        document.getElementById("input-group-name").value = "";
+        updateHUD();
+        resultScreen.classList.add("hidden");
+        hudTop.classList.add("hidden");
+        hudBottom.classList.add("hidden");
+        startScreen.classList.remove("hidden");
+        setStatusPill("Nggarembu siap menjelajah hutan Merauke!", true);
+      });
+
+      // =========================================================================
+      // 12. MAIN 3D ANIMATION LOOP
+      // =========================================================================
+      const clock = new THREE.Clock();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.getElapsedTime();
+
+        clouds.forEach((cl, i) => {
+          cl.position.x += dt * (0.55 + (i % 3) * 0.2);
+          if (cl.position.x > 95) cl.position.x = -95;
+        });
+
+        stationMeshes.forEach((stObj, i) => {
+          stObj.ring.rotation.z = elapsed * 1.4 + i;
+          stObj.badge.position.y = 3.25 + Math.sin(elapsed * 2.5 + i) * 0.18;
+        });
+
+        if (state.isMoving) {
+          const speed = 0.042;
+          state.curveProgress += speed * dt;
+
+          if (state.curveProgress >= state.targetProgress) {
+            state.curveProgress = state.targetProgress;
+            state.isMoving = false;
+
+            const pos = trailCurve.getPointAt(state.curveProgress);
+            nggarembu.position.set(pos.x, 0.15, pos.z);
+
+            if (state.currentStationIndex < 10) {
+              openStationModal(state.currentStationIndex);
+            } else {
+              showFinalResults();
+            }
+          } else {
+            const pos = trailCurve.getPointAt(state.curveProgress);
+            const lookT = Math.min(1, state.curveProgress + 0.01);
+            const nextPos = trailCurve.getPointAt(lookT);
+
+            nggarembu.position.set(pos.x, 0.15 + Math.abs(Math.sin(elapsed * 12)) * 0.16, pos.z);
+            nggarembu.lookAt(nextPos.x, 0.15, nextPos.z);
+
+            const swing = Math.sin(elapsed * 13) * 0.65;
+            legFL.rotation.x = swing;
+            legBR.rotation.x = swing;
+            legFR.rotation.x = -swing;
+            legBL.rotation.x = -swing;
+            tailPivot.rotation.y = Math.sin(elapsed * 15) * 0.45;
+            headGroup.rotation.z = Math.sin(elapsed * 10) * 0.06;
+          }
+        } else {
+          legFL.rotation.x *= 0.85;
+          legFR.rotation.x *= 0.85;
+          legBL.rotation.x *= 0.85;
+          legBR.rotation.x *= 0.85;
+          tailPivot.rotation.y = Math.sin(elapsed * 6) * 0.35;
+
+          if (state.jumpTimer > 0) {
+            state.jumpTimer -= dt;
+            nggarembu.position.y = 0.15 + Math.abs(Math.sin(elapsed * 14)) * 1.35;
+            tailPivot.rotation.y = Math.sin(elapsed * 24) * 0.7;
+          } else {
+            const curP = trailCurve.getPointAt(state.curveProgress);
+            nggarembu.position.y = 0.15;
+            nggarembu.position.x = curP.x;
+            nggarembu.position.z = curP.z;
+          }
+
+          if (state.shakeTimer > 0) {
+            state.shakeTimer -= dt;
+            headGroup.rotation.y = Math.sin(elapsed * 22) * 0.35;
+          } else {
+            headGroup.rotation.y *= 0.85;
+          }
+        }
+
+        for (let i = confettiParticles.length - 1; i >= 0; i--) {
+          const p = confettiParticles[i];
+          p.position.add(p.userData.vel);
+          p.userData.vel.y -= 0.012;
+          p.rotation.x += 0.12;
+          p.rotation.y += 0.15;
+          p.userData.life -= dt * 0.75;
+          if (p.userData.life <= 0) {
+            scene.remove(p);
+            confettiParticles.splice(i, 1);
+          }
+        }
+
+        const targetLook = new THREE.Vector3();
+        const desiredCamPos = new THREE.Vector3();
+
+        if (state.cameraMode === "overview") {
+          targetLook.set(0, 0, 5);
+          desiredCamPos.set(
+            Math.sin(camYaw) * 68,
+            78,
+            Math.cos(camYaw) * 68
+          );
+        } else {
+          targetLook.set(nggarembu.position.x, nggarembu.position.y + 1.5, nggarembu.position.z);
+          const activeDist = state.atStationModal ? Math.max(15, camDist * 0.72) : camDist;
+          desiredCamPos.set(
+            targetLook.x + Math.sin(camYaw) * Math.cos(camPitch) * activeDist,
+            targetLook.y + Math.sin(camPitch) * activeDist,
+            targetLook.z + Math.cos(camYaw) * Math.cos(camPitch) * activeDist
+          );
+        }
+
+        camera.position.lerp(desiredCamPos, 0.08);
+        camera.lookAt(targetLook);
+
+        renderer.render(scene, camera);
+      }
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      animate();
+    }
+  </script>
+</body>
+</html>
